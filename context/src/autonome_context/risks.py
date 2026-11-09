@@ -56,6 +56,59 @@ async def propose(conn: AsyncConnection, indexer, project: str, *, title: str, w
     return await store.create_document(conn, indexer, project=project, type="risk", status="proposed", body=body)
 
 
+ESCAPE_SOURCES = ("after_merge_fix", "decision_reversed", "red_main", "smoke_test", "reported")
+
+
+def touched_paths(run: dict | None) -> list[str]:
+    """The files a task's last run changed, read from its kept diff (or its stat); empty when none was kept."""
+    run = run or {}
+    paths = re.findall(r"^diff --git a/(\S+) b/", run.get("diff") or "", re.M)
+    if not paths:
+        paths = re.findall(r"^\s*(\S+)\s+\|\s+\d", run.get("diff_stat") or "", re.M)
+    return list(dict.fromkeys(paths))
+
+
+async def record_escape(conn: AsyncConnection, indexer, project: str, title: str, source: str, paths: list[str],
+                        source_id: str, risk_ids: list[int] = (), feature: str | None = None) -> int | None:
+    """What got past, tied to the risks matched by `paths` (plus `risk_ids` the caller names) and to where it came
+    from. The same source and source_id never make two escapes: the second call returns None."""
+    if source not in ESCAPE_SOURCES:
+        raise Forbidden(f"escape source must be one of {', '.join(ESCAPE_SOURCES)}")
+    source_id = str(source_id)
+    async with conn.transaction():
+        # one writer per project at a time, so two calls with the same origin cannot both pass the check
+        await conn.execute("select pg_advisory_xact_lock(hashtext(%s))", (f"escape:{project}",))
+        async with conn.cursor() as cur:
+            await cur.execute(
+                """select 1 from document d join project p on p.id = d.project_id
+                   join lateral (select body from document_version v where v.document_id = d.id
+                                 order by v.version desc limit 1) dv on true
+                   where p.slug = %s and d.type = 'escape' and dv.body->>'source' = %s and dv.body->>'source_id' = %s""",
+                (project, source, source_id))
+            if await cur.fetchone():
+                return None
+        ids = list(dict.fromkeys([*risk_ids, *(d["id"] for d in await risks_for(conn, project, paths=paths))]))
+        return await store.create_document(
+            conn, indexer, project=project, type="escape", status="active", feature=feature,
+            body={"title": _text("title", title), "source": source, "source_id": source_id,
+                  "paths": list(paths), "risks": ids})
+
+
+async def escape_counts(conn: AsyncConnection, project: str) -> dict:
+    """Escapes by risk id and by source; the ones with no matching risk count under `no_risk` ('sem risco')."""
+    by_risk: dict[int, int] = {}
+    by_source: dict[str, int] = {}
+    no_risk = 0
+    for doc in await store.list_documents(conn, project, type="escape", limit=None):
+        b = doc["body"]
+        by_source[b["source"]] = by_source.get(b["source"], 0) + 1
+        if not b.get("risks"):
+            no_risk += 1
+        for r in b.get("risks") or []:
+            by_risk[r] = by_risk.get(r, 0) + 1
+    return {"by_risk": by_risk, "by_source": by_source, "no_risk": no_risk}
+
+
 async def risks_for(conn: AsyncConnection, project: str, paths: list[str] = (), features: list[str] = ()) -> list[dict]:
     """Active risks of the project whose path globs match one of `paths`, or whose features include one of `features`."""
     out = []

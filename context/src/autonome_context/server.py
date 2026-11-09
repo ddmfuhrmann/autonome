@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import logging
 import base64
+from datetime import UTC, datetime
 import gzip
 from dataclasses import asdict
 from typing import Annotated, Literal
@@ -592,6 +593,36 @@ async def risks_get(project: str) -> list[dict]:
     async with pool.connection() as conn:
         docs = await store.list_documents(conn, project, type="risk", status="active", limit=500)
     return [{"id": d["id"], **d["body"]} for d in docs]
+
+
+@mcp.tool()
+async def escape_report(
+    project: str,
+    title: Annotated[str, Field(description="what got past, in product language (a bug the human brought to the plan)")],
+    paths: Annotated[list[str], Field(description="paths of the code involved; they match the risks")] = [],
+    risk_id: Annotated[int | None, Field(description="id of the risk it belongs to, when the human names one")] = None,
+) -> dict:
+    """Record something that got past as an escape, tied to the risks its paths match. Reporting the
+    same title twice records it once."""
+    pool, indexer = await services.get()
+    async with pool.connection() as conn:
+        try:
+            async with conn.transaction():
+                if risk_id is not None:
+                    risk = await store.get_document(conn, risk_id)
+                    if not risk or risk["type"] != "risk" or risk["project"] != project:
+                        return {"error": f"risk {risk_id} is not a risk of {project}"}
+                title = title.strip()
+                # the day is part of the origin: the same title on another day is a new bug, not a repeat
+                day = datetime.now(UTC).date().isoformat()
+                doc_id = await risks.record_escape(conn, indexer, project, title, "reported", paths,
+                                                   f"{day}:{' '.join(title.lower().split())}", [risk_id] if risk_id else [])
+        except rules.Forbidden as e:
+            return {"error": str(e)}
+    if doc_id is None:
+        return {"escape_id": None, "duplicate": True,
+                "note": "an escape with this title was already reported today; nothing new was recorded"}
+    return {"escape_id": doc_id, "duplicate": False}
 
 
 @mcp.tool()

@@ -21,6 +21,16 @@ function tail(text: string, lines = 40): string {
   return text.trim().split("\n").slice(-lines).join("\n");
 }
 
+/** The task a red main queues; `escape` tells the context to record the escape (the body it reads). */
+export function redMainTask(schedule: Schedule, gate: string | undefined, output: string) {
+  return {
+    title: schedule.task ?? `Fix main: ${gate ?? "gates"} failing`,
+    spec: `On main, the gate "${gate}" fails:\n\n${tail(output)}\n\nFind the cause and fix it; do not weaken the gate.`,
+    source: `schedule:${schedule.name}`,
+    escape: "red_main" as const,
+  };
+}
+
 export function drifted(features: Feature[]): string[] {
   return features
     .filter((f) => f.handoffs > 0 && (!f.documented || (f.last_work_at ?? "") > (f.doc_updated_at ?? "")))
@@ -46,11 +56,7 @@ export async function runSchedule(schedule: Schedule, cwd: string, opts: Schedul
     const out = JSON.parse(r.stdout || "{}") as { passed?: boolean; outcomes?: { gate: string; passed: boolean; output: string }[] };
     if (out.passed) return "main is green";
     const failed = out.outcomes?.find((o) => !o.passed);
-    const q = await context.enqueue(opts.project, {
-      title: schedule.task ?? `Fix main: ${failed?.gate ?? "gates"} failing`,
-      spec: `On main, the gate "${failed?.gate}" fails:\n\n${tail(failed?.output ?? r.stderr)}\n\nFind the cause and fix it; do not weaken the gate.`,
-      source,
-    });
+    const q = await context.enqueue(opts.project, redMainTask(schedule, failed?.gate, failed?.output ?? r.stderr));
     return q.duplicate ? `already queued as #${q.task_id}` : `queued #${q.task_id}`;
   }
   if (schedule.kind === "simplify") {

@@ -410,7 +410,7 @@ async def decide(conn, indexer, doc: dict, to: str, option: str | None = None, n
         await plans.approve(conn, indexer, doc_id)
     elif doc["type"] == "wave" and to == "approved":
         await plans.approve_wave(conn, indexer, doc_id)
-    elif doc["type"] == "decision" and doc["status"] == "proposed" and to == "rejected":
+    elif doc["type"] == "decision" and doc["status"] in ("proposed", "accepted") and to == "rejected":
         await plans.reject_decision(conn, indexer, doc_id, acceptance=acceptance)
     elif doc["type"] == "plan" and to == "abandoned":
         async with conn.transaction():

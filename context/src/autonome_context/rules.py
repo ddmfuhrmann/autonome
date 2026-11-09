@@ -54,6 +54,7 @@ TRANSITIONS: dict[tuple[str, str, str], set[str]] = {
     ("decision", "proposed", "accepted"): {"human", "runner"},  # the runner only with a triage verdict
     ("decision", "proposed", "rejected"): {"human", "runner"},
     ("decision", "accepted", "proposed"): {"runner"},  # the screening found a deviation the handoff writer missed
+    ("decision", "accepted", "rejected"): {"human"},  # reversed later: an escape, and a task to undo it
     ("decision", "accepted", "superseded"): {"human"},
 }
 

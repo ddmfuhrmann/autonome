@@ -10,7 +10,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import briefing, insights, plans, rules, services, store
+from . import briefing, insights, plans, risks, rules, services, store
 from .gates import GateConfig
 
 
@@ -372,6 +372,10 @@ async def post_task(request: Request) -> JSONResponse:
         result = await store.enqueue_task(
             conn, indexer, request.path_params["project"], title=body["title"], spec=body["spec"],
             feature=body.get("feature"), layers=body.get("layers", []), source=body["source"])
+        if body.get("escape") == "red_main" and not result["duplicate"]:
+            # a red main is an escape: the task that fixes it is the origin, so one task makes one escape
+            await risks.record_escape(conn, indexer, request.path_params["project"], body["title"], "red_main", [],
+                                      str(result["task_id"]))
     return _json(result, 201)
 
 

@@ -410,7 +410,7 @@ export const context = {
     call<{ text: string }>(`/api/projects/${project}/briefing?task_id=${taskId}`),
   gateConfig: (project: string) => call<GateConfig>(`/api/projects/${project}/gate-config`),
   features: (project: string) => call<Feature[]>(`/api/projects/${project}/features`),
-  enqueue: (project: string, task: { title: string; spec: string; source: string; feature?: string }) =>
+  enqueue: (project: string, task: { title: string; spec: string; source: string; feature?: string; escape?: "red_main" }) =>
     call<{ task_id: number; plan_id: number; plan_status?: string; duplicate: boolean }>(
       `/api/projects/${project}/tasks`, { method: "POST", body: JSON.stringify(task) }),
 };

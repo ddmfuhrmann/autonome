@@ -10,7 +10,7 @@ import yaml
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field, model_validator
 
-from . import backlog, rules, store
+from . import backlog, risks, rules, store
 from .gates import Gate, GateConfig
 
 
@@ -405,6 +405,13 @@ async def record_smoke_test(conn: AsyncConnection, indexer: store.Indexer, plan_
             await store.finish_plan_if_complete(conn, plan_id)
             await finish_wave_if_complete(conn, plan_id)
             return "done"
+        paths: list[str] = []
+        for l in await store.links_of(conn, plan_id):
+            if l["kind"] == "has_task" and l["direction"] == "out":
+                t = await store.get_document(conn, l["id"])
+                paths += risks.touched_paths(((t or {}).get("body", {}).get("runs") or [{}])[-1])
+        await risks.record_escape(conn, indexer, plan["project"], f"Smoke test failed: {plan['body'].get('title')}",
+                                  "smoke_test", list(dict.fromkeys(paths)), f"{plan_id}:{len(runs)}", feature=plan["feature"])
         doc = await store.latest_of_type(conn, plan["project"], "gate_config")
         max_fixes = GateConfig.from_yaml(doc["body"]["yaml"]).smoke_test.max_fixes if doc else 0
         if not r.fixes or len(_rounds(plan)) > max_fixes:
@@ -480,7 +487,11 @@ async def reject_decision(conn: AsyncConnection, indexer: store.Indexer, decisio
     """The human, or the runner with a triage verdict. A rejected deviation is undone, not just
     remembered: a task to change it goes into the project's maintenance plan."""
     async with conn.transaction():
+        was = await store.get_document(conn, decision_id)
         d = await rules.transition(conn, decision_id, "rejected", actor)
+        if was and was["status"] == "accepted":
+            await risks.record_escape(conn, indexer, d["project"], f"Decision reversed: {d['body'].get('title')}",
+                                      "decision_reversed", [], str(decision_id), feature=d["feature"])
         handoffs = [l["id"] for l in await store.links_of(conn, decision_id) if l["kind"] == "records"]
         b = d["body"]
         last = (b.get("triage_history") or [{}])[-1]
@@ -615,6 +626,8 @@ async def after_merge_fix(conn: AsyncConnection, indexer: store.Indexer, task_id
                                        acceptance=acceptance or [])
         await store.add_version(conn, indexer, task_id, {**b, "after_merge_review": {
             "status": "fix", "at": _now(), "reason": reason, "fix_task_id": fix["task_id"]}})
+        await risks.record_escape(conn, indexer, task["project"], f"Fix: {b['title']}", "after_merge_fix",
+                                  risks.touched_paths((b.get("runs") or [{}])[-1]), str(task_id), feature=task["feature"])
     return {"status": "fix", **fix}
 
 

@@ -3,7 +3,15 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { runSchedule } from "./schedules.js";
+import { redMainTask, runSchedule } from "./schedules.js";
+
+test("a red main's task carries escape red_main, the field the context reads to record the escape", () => {
+  const t = redMainTask({ name: "main", kind: "main-red", every_hours: 1 }, "context", "FAILED test_x");
+  assert.equal(t.escape, "red_main");
+  assert.equal(t.source, "schedule:main");
+  assert.match(t.title, /context/);
+  assert.match(t.spec, /FAILED test_x/);
+});
 
 test("the Jev key does not reach a schedule's command", async () => {
   const was = process.env.TYPESAFE_API_KEY;
