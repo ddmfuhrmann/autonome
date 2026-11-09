@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
+{% import "_ui.html" as ui with context %}
 {% block title %}{{ doc|ref }}{% endblock %}
 {% block crumbs %}{% if plan %}<a href="/ui/p/{{ project }}/documents/{{ plan.id }}">{{ plan|ref }}</a><span class="sep">/</span>{% endif %}<span aria-current="page">{{ doc|ref }}</span>{% endblock %}
 {% block topbar %}{% if doc.status in ('pending', 'running') %}<span class="live" aria-live="polite">Live</span>{% endif %}{% endblock %}

@@ -1,6 +1,6 @@
-{% import "_ui.html" as ui %}
+{% import "_ui.html" as ui with context %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ lang|default('en') }}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}autonome{% endblock %}{% if project %} · {{ project }}{% endif %} · autonome</title>
@@ -15,43 +15,43 @@
 {%- endmacro %}
 <div class="app">
 {% if project %}
-<aside class="side" aria-label="Primary">
+<aside class="side" aria-label="{{ t('nav.primary') }}">
   <div class="side__head">
     <a class="brand" href="/ui">autonome</a>
-    <a class="side__project" href="/ui" title="Switch project">{{ project }}</a>
+    <a class="side__project" href="/ui" title="{{ t('nav.switch_project') }}">{{ project }}</a>
   </div>
   <nav class="side__nav">
-    <div class="side__group"><span class="label">Process</span>
-      {{ nav('features', 'Features') }}
-      {{ nav('queue', 'Queue') }}
-      {% call nav('approvals', 'Approvals') %}<span id="side-count" data-live>{% if side.waiting %}<span class="side__count side__count--attn">{{ side.waiting }}<span class="sr-only"> waiting</span></span>{% endif %}{% if side.to_review %}<span class="side__count" title="merged, review when you like">{{ side.to_review }}<span class="sr-only"> to review</span></span>{% endif %}</span>{% endcall %}
-      {{ nav('waves', 'Waves') }}
-      {{ nav('triage', 'Verdicts') }}
+    <div class="side__group"><span class="label">{{ t('nav.process') }}</span>
+      {{ nav('features', t('nav.features')) }}
+      {{ nav('queue', t('nav.queue')) }}
+      {% call nav('approvals', t('nav.approvals')) %}<span id="side-count" data-live>{% if side.waiting %}<span class="side__count side__count--attn">{{ side.waiting }}<span class="sr-only">{{ t('nav.waiting') }}</span></span>{% endif %}{% if side.to_review %}<span class="side__count" title="{{ t('nav.to_review_title') }}">{{ side.to_review }}<span class="sr-only">{{ t('nav.to_review') }}</span></span>{% endif %}</span>{% endcall %}
+      {{ nav('waves', t('nav.waves')) }}
+      {{ nav('triage', t('nav.verdicts')) }}
     </div>
-    <div class="side__group"><span class="label">Memory</span>
-      {{ nav('search', 'Search') }}
-      {{ nav('documents', 'Documents') }}
-      {{ nav('insights', 'Insights') }}
+    <div class="side__group"><span class="label">{{ t('nav.memory') }}</span>
+      {{ nav('search', t('nav.search')) }}
+      {{ nav('documents', t('nav.documents')) }}
+      {{ nav('insights', t('nav.insights')) }}
     </div>
-    <div class="side__group"><span class="label">Tuning</span>
-      {{ nav('conventions', 'Conventions') }}
-      {{ nav('settings', 'Settings') }}
-      {{ nav('lab', 'Lab') }}
+    <div class="side__group"><span class="label">{{ t('nav.tuning') }}</span>
+      {{ nav('conventions', t('nav.conventions')) }}
+      {{ nav('settings', t('nav.settings')) }}
+      {{ nav('lab', t('nav.lab')) }}
     </div>
   </nav>
   <div class="side__foot" id="side-foot" data-live role="status">
     {% if side.paused %}
-    <span class="is-stop">Paused by {{ side.paused.by }}{% if side.paused.reason %} · {{ side.paused.reason }}{% endif %}</span>
+    <span class="is-stop">{{ t('side.paused', by=side.paused.by) }}{% if side.paused.reason %} · {{ side.paused.reason }}{% endif %}</span>
     {{ ui.resume_button(project) }}
     {% endif %}
     {% if side.running %}
-    <span class="is-live">{{ ui.eq() }} Running{% if side.wave %} {{ side.wave|ref }}{% endif %}</span>
-    <span>{{ side.running }} running · {{ side.on_hold }} on hold · {{ side.waiting }} waiting on you</span>
+    <span class="is-live">{{ ui.eq() }} {{ t('side.running') }}{% if side.wave %} {{ side.wave|ref }}{% endif %}</span>
+    <span>{{ t('side.counts', running=side.running, on_hold=side.on_hold, waiting=side.waiting) }}</span>
     {% else %}
-    <span>Nothing running · {{ side.pending }} pending</span>
+    <span>{{ t('side.idle', pending=side.pending) }}</span>
     {% endif %}
-    <span>{{ side.handoffs }} handoff{{ 's' if side.handoffs != 1 }}</span>
-    {% if side.last_handoff %}<span>Handoff writer ran {{ side.last_handoff|ago }}</span>{% endif %}
+    <span>{{ t('side.handoffs' if side.handoffs == 1 else 'side.handoffs_plural', n=side.handoffs) }}</span>
+    {% if side.last_handoff %}<span>{{ t('side.handoff_writer', ago=side.last_handoff|ago) }}</span>{% endif %}
   </div>
 </aside>
 {% endif %}
@@ -59,7 +59,7 @@
   {% set crumbs = self.crumbs()|trim %}{% set topbar = self.topbar()|trim %}
   {% if crumbs or topbar %}
   <header class="topbar">
-    <nav class="crumbs" aria-label="Breadcrumb">{% block crumbs %}{% endblock %}</nav>
+    <nav class="crumbs" aria-label="{{ t('header.breadcrumb') }}">{% block crumbs %}{% endblock %}</nav>
     <span class="spacer"></span>
     {% block topbar %}{% endblock %}
   </header>

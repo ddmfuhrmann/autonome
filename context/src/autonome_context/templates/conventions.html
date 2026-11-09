@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
+{% import "_ui.html" as ui with context %}
 {% block title %}Conventions{% endblock %}
 {% block main %}
 {% set active = conventions|selectattr('status', 'equalto', 'active')|list %}

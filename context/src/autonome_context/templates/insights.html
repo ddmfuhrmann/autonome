@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
+{% import "_ui.html" as ui with context %}
 {% block title %}Insights{% endblock %}
 {% block main %}
 {% macro secs(ms) %}{{ '%.1f s'|format(ms / 1000) if ms >= 1000 else (ms|round|int) ~ ' ms' }}{% endmacro %}

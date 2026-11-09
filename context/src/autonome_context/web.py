@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import markdown as md
 import markupsafe
 import yaml
+from jinja2 import pass_context
 from markupsafe import Markup
 
 from starlette.requests import Request
@@ -22,7 +23,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from . import evaluation, insights, plans, rules, services, settings_form, settings_proposal, store
+from . import evaluation, i18n, insights, plans, rules, services, settings_form, settings_proposal, store
 from .chunking import DEFAULT_STRATEGY, STRATEGIES
 from .gates import (DEFAULT_MODELS, FIELD_HELP, ROLE_GLOSS, Budget, Check, Gate, GateConfig, HoldBeforeMerge,
                     Merge, Retries, Review, ReviewAfterMerge, RoleModel, Schedule, SmokeTest, TaskSize, Triage)
@@ -334,11 +335,13 @@ async def _side(conn, project: str) -> dict:
 async def render(request: Request, name: str, **ctx) -> Response:
     project = request.path_params.get("project")
     side = None
+    lang = i18n.DEFAULT
     if project:
         pool, _ = await services.get()
         async with pool.connection() as conn:
             side = await _side(conn, project)
-    return templates.TemplateResponse(request, name, {"project": project, "side": side, **ctx})
+            lang = i18n.lang_of(await _gate_config(conn, project))
+    return templates.TemplateResponse(request, name, {"project": project, "side": side, "lang": lang, **ctx})
 
 
 # --- decisions: the buttons a human gets, and what each one does ----------------------------------
@@ -473,6 +476,15 @@ def _asset_version() -> str:
 
 
 templates.env.globals["asset_v"] = _asset_version()
+
+
+@pass_context
+def _t(ctx, key: str, **kw) -> str:
+    """The catalog text in the page's language (`lang`, set by render; en when the page has none)."""
+    return i18n.t(key, ctx.get("lang", i18n.DEFAULT), **kw)
+
+
+templates.env.globals["t"] = _t
 templates.env.globals["question"] = lambda doc: QUESTIONS.get((doc["type"], doc["status"] or ""))
 
 

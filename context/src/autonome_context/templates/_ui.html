@@ -1,4 +1,4 @@
-{# Shared pieces of the "Score" UI. Import with {% import "_ui.html" as ui %}. #}
+{# Shared pieces of the "Score" UI. Import with {% import "_ui.html" as ui with context %}. #}
 
 {% macro st(status, sm=false, live=false, text=none) -%}
 <span class="st st--{{ status }}{{ ' st--sm' if sm }}{{ ' st--live' if live and status == 'running' }}">{{ text or status|label }}</span>

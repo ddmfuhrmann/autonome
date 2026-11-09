@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
+{% import "_ui.html" as ui with context %}
 {% block title %}Features{% endblock %}
 {% block main %}
 {% set full = request.query_params.get('full') %}

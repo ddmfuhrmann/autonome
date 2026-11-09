@@ -273,7 +273,7 @@ def test_config_redirects_permanently_to_settings_and_the_nav_says_settings(clie
     saved(YAML)
     r = client.get(f"/ui/p/{project}/config", follow_redirects=False)
     assert r.status_code == 301 and r.headers["location"] == f"/ui/p/{project}/settings"
-    assert 'aria-current="page">Settings' in client.get(f"/ui/p/{project}/settings").text
+    assert 'aria-current="page">Configurações' in client.get(f"/ui/p/{project}/settings").text
 
 
 def test_the_settings_page_carries_the_time_formatter_and_the_tz_cookie(client, project, saved):

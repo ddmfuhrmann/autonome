@@ -1,0 +1,78 @@
+"""Text catalog for the UI and for texts built by code, in en and pt-BR (the project's `language`)."""
+
+DEFAULT = "en"
+
+CATALOG: dict[str, dict[str, str]] = {
+    "en": {
+        "nav.primary": "Primary",
+        "nav.switch_project": "Switch project",
+        "nav.process": "Process",
+        "nav.features": "Features",
+        "nav.queue": "Queue",
+        "nav.approvals": "Approvals",
+        "nav.waves": "Waves",
+        "nav.verdicts": "Verdicts",
+        "nav.memory": "Memory",
+        "nav.search": "Search",
+        "nav.documents": "Documents",
+        "nav.insights": "Insights",
+        "nav.tuning": "Tuning",
+        "nav.conventions": "Conventions",
+        "nav.settings": "Settings",
+        "nav.lab": "Lab",
+        "nav.waiting": " waiting",
+        "nav.to_review": " to review",
+        "nav.to_review_title": "merged, review when you like",
+        "side.paused": "Paused by {by}",
+        "side.running": "Running",
+        "side.counts": "{running} running · {on_hold} on hold · {waiting} waiting on you",
+        "side.idle": "Nothing running · {pending} pending",
+        "side.handoffs": "{n} handoff",
+        "side.handoffs_plural": "{n} handoffs",
+        "side.handoff_writer": "Handoff writer ran {ago}",
+        "header.breadcrumb": "Breadcrumb",
+    },
+    "pt-BR": {
+        "nav.primary": "Principal",
+        "nav.switch_project": "Trocar de projeto",
+        "nav.process": "Processo",
+        "nav.features": "Features",
+        "nav.queue": "Fila",
+        "nav.approvals": "Aprovações",
+        "nav.waves": "Ondas",
+        "nav.verdicts": "Veredictos",
+        "nav.memory": "Memória",
+        "nav.search": "Busca",
+        "nav.documents": "Documentos",
+        "nav.insights": "Insights",
+        "nav.tuning": "Ajustes",
+        "nav.conventions": "Convenções",
+        "nav.settings": "Configurações",
+        "nav.lab": "Laboratório",
+        "nav.waiting": " esperando",
+        "nav.to_review": " para revisar",
+        "nav.to_review_title": "já mergeado, revise quando quiser",
+        "side.paused": "Pausado por {by}",
+        "side.running": "Rodando",
+        "side.counts": "{running} rodando · {on_hold} em espera · {waiting} esperando por você",
+        "side.idle": "Nada rodando · {pending} pendentes",
+        "side.handoffs": "{n} handoff",
+        "side.handoffs_plural": "{n} handoffs",
+        "side.handoff_writer": "O escritor de handoff rodou {ago}",
+        "header.breadcrumb": "Trilha de navegação",
+    },
+}
+
+
+def lang_of(gate_config) -> str:
+    """pt-BR when the project's `language` starts with pt, else en (also with no gate config)."""
+    language = (getattr(gate_config, "language", "") or "").strip().lower()
+    return "pt-BR" if language.startswith("pt") else DEFAULT
+
+
+def t(key: str, lang: str = DEFAULT, **kw) -> str:
+    """The text for `key` in `lang`, formatted with kw; falls back to en, raises KeyError if missing in both."""
+    text = CATALOG.get(lang, {}).get(key)
+    if text is None:
+        text = CATALOG[DEFAULT][key]
+    return text.format(**kw)

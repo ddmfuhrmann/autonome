@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
+{% import "_ui.html" as ui with context %}
 {% block title %}{{ doc|ref }}{% endblock %}
 {% block crumbs %}{% if in_wave %}<a href="/ui/p/{{ project }}/documents/{{ in_wave.id }}">{{ in_wave|ref }}</a><span class="sep">/</span>{% endif %}<span aria-current="page">{{ doc|ref }}</span>{% endblock %}
 {% block main %}

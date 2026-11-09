@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
+{% import "_ui.html" as ui with context %}
 {% block title %}Documents{% endblock %}
 {% block main_class %} main--wide{% endblock %}
 {% block topbar %}<span class="mono muted" style="font-size: 12px">{{ total }}{{ '+' if total >= 200 }} documents</span>{% endblock %}
