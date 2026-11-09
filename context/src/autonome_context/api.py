@@ -813,9 +813,6 @@ async def project_state(request: Request) -> JSONResponse:
         queue = await _queue(conn, project)
         paused = await store.project_pause(conn, project)
         triage = await _triage_on(conn, project)
-        if triage:  # the queue leaves deviations to the classifier; the ones it gave up on still need a human
-            queue += [{"kind": "decision", "doc": d} for d in await store.list_documents(conn, project, type="decision", status="proposed")
-                      if d["body"].get("deviation") and d["body"].get("triage_exhausted")]
     last = lambda t: (t["body"].get("runs") or [{}])[-1]
     return _json({
         "tasks": [{"id": t["id"], "title": t["body"]["title"], "status": t["status"], "feature": t["feature"],

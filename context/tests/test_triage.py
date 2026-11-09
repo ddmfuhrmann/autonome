@@ -283,6 +283,70 @@ def test_the_state_snapshot_reports_only_the_deviation_the_triage_gave_up_on(cli
     assert [(i["id"], i["deviation"], i["exhausted"], i["blocks"]) for i in decisions()] == [(second, True, True, False)]
 
 
+def every_place(client, run_db, monkeypatch, project, db_url):
+    """What the human sees waiting for decisions in each place: MCP list, Approvals page, top counter, /state."""
+    import contextlib
+
+    from autonome_context import server, services, web
+
+    class Pool:
+        @contextlib.asynccontextmanager
+        async def connection(self):
+            import psycopg
+            async with await psycopg.AsyncConnection.connect(db_url) as conn:
+                yield conn
+
+    async def get():
+        return Pool(), None
+
+    monkeypatch.setattr(services, "get", get)
+    listed = [i["id"] for i in run_db(lambda c: server.approvals_list(project)) if i["type"] == "decision"]
+    page = client.get(f"/ui/p/{project}/approvals").text
+    side = run_db(lambda c: web._side(c, project))["waiting"]
+    state = [i["id"] for i in client.get(f"/api/projects/{project}/state").json()["waiting"] if i["kind"] == "decision"]
+    return listed, page, side, state
+
+
+def test_an_exhausted_deviation_shows_once_in_every_queue(client, project, run_db, indexer, deviation, monkeypatch, db_url):
+    enable(run_db, indexer, project)
+    doc_id = deviation()
+    client.post(f"/api/decisions/{doc_id}/triage", json=verdict("reject", round=2))
+    listed, page, side, state = every_place(client, run_db, monkeypatch, project, db_url)
+    assert listed == [doc_id] and state == [doc_id] and side == 1
+    assert page.count("Dict instead of a response model") == 1 and "triage gave up" in page
+
+
+def test_a_conflict_still_shows_once_in_every_queue(client, project, run_db, indexer, deviation, monkeypatch, db_url):
+    enable(run_db, indexer, project)
+    doc_id = deviation()
+    conflict(client, doc_id)
+    listed, page, side, state = every_place(client, run_db, monkeypatch, project, db_url)
+    assert listed == [doc_id] and state == [doc_id] and side == 1
+    assert page.count("Dict instead of a response model") == 1 and "rule conflict" in page
+
+
+def test_a_plain_deviation_and_another_projects_decision_stay_out_of_the_queue(
+        client, project, run_db, indexer, deviation, monkeypatch, db_url):
+    from autonome_context.handoff import Decision
+
+    enable(run_db, indexer, project)
+    deviation()  # proposed, unjudged: the classifier's
+    other = f"{project}-other"
+    enable(run_db, indexer, other)
+
+    async def go(conn):
+        await add_feature(conn, other, "links")
+        await store.put_handoff(conn, indexer, make_handoff(other, feature="links", decisions=[
+            Decision(title="Elsewhere", rationale="r", deviation=True)]), None)
+        await conn.commit()
+        return (await store.list_documents(conn, other, type="decision"))[0]["id"]
+    elsewhere = run_db(go)
+    client.post(f"/api/decisions/{elsewhere}/triage", json=verdict("reject", round=2))
+    listed, page, side, state = every_place(client, run_db, monkeypatch, project, db_url)
+    assert listed == [] and state == [] and side == 0
+    assert "Dict instead of a response model" not in page and "Elsewhere" not in page
+
+
 def test_the_state_snapshot_says_triage_is_off_for_model_off(client, project, run_db, indexer):
     assert client.get(f"/api/projects/{project}/state").json()["triage"] is False
     enable(run_db, indexer, project, "triage: {model: off}\n")

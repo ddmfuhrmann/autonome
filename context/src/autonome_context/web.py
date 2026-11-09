@@ -271,8 +271,8 @@ async def _queue(conn, project: str) -> list[dict]:
 
 
 def _escalated(d: dict) -> bool:
-    """The triage sent this deviation to the human: a rule conflict, not for it to undo."""
-    return bool(d["body"].get("triage_conflict"))
+    """The triage sent this deviation to the human: a rule conflict, or one it gave up on."""
+    return bool(d["body"].get("triage_conflict") or d["body"].get("triage_exhausted"))
 
 
 def revision_triage_line(triage: dict | None) -> str:
@@ -319,7 +319,8 @@ async def _side(conn, project: str) -> dict:
     status = Counter(t["status"] for t in tasks)
     waves = await store.list_documents(conn, project, type="wave", status="approved", limit=5)
     queue = await _queue(conn, project)
-    waiting = [i for i in queue if i["kind"] in BLOCKING]
+    # what blocks, plus the deviations the triage handed to the human (a conflict or given up): the top counter shows them
+    waiting = [i for i in queue if i["kind"] in BLOCKING or (i["kind"] == "decision" and _escalated(i["doc"]))]
     handoffs, last_handoff, last_activity = await (await conn.execute(
         "select count(*) filter (where d.type = 'handoff'), max(d.created_at) filter (where d.type = 'handoff'),"
         " max(d.created_at) from document d join project p on p.id = d.project_id where p.slug = %s",

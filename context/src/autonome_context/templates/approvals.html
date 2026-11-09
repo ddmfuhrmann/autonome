@@ -12,6 +12,7 @@
 {%- elif item.kind == 'paused' %} · queue paused
 {%- elif item.kind == 'blocked' %}{% set run = (d.body.runs or [none])[-1] %}{% if run and (run.reason or run.outcome) %} · {{ (run.reason or run.outcome).split('\n')[0]|truncate(90) }}{% endif %}
 {%- elif item.kind == 'decision' and d.body.triage_conflict %} · rule conflict
+{%- elif item.kind == 'decision' and d.body.triage_exhausted %} · triage gave up
 {%- elif item.kind == 'after_merge' %} · {{ 'loose ends at merge' if (d.body.after_merge_review or {}).loose_ends else 'merged' }}
 {%- endif %}{% if item.plan %} · {{ item.plan|ref }}{% endif %}{% endmacro %}
 

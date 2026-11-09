@@ -312,6 +312,8 @@ async def _detail(conn, kind: str, doc: dict) -> str:
             "Rule conflict: the task followed one rule against another; fix the rule, or settle the decision."
             + (f" Flags: {', '.join(f'{q}={a}' for q, a in answers.items())}." if answers else "")
             if b.get("triage_conflict") else "",
+            "Triage gave up: it ran out of rounds without settling this deviation; accept or reject it."
+            if b.get("triage_exhausted") and not b.get("triage_conflict") else "",
             f"Decision: {_cut(b.get('decision'))}", f"Context: {_cut(b.get('context'), 600)}",
             f"Consequences: {_cut(b.get('consequences'), 600)}"]))
     return f"Rule: {_cut(b.get('rule'))}\nWhy: {_cut(b.get('why'), 600)}\nLayers: {', '.join(doc['layers'] or []) or 'all'}"
