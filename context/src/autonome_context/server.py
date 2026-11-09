@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from . import api, backlog, evaluation, history, imports, insights, plans, rules, services, settings_proposal, store, web
+from . import api, backlog, evaluation, history, i18n, imports, insights, plans, rules, services, settings_proposal, store, web
 from .chunking import DEFAULT_STRATEGY, STRATEGIES
 from .handoff import Handoff
 from .migrate import migrate
@@ -274,30 +274,33 @@ def _cut(text, n: int = 1500) -> str:
     return text if len(text) <= n else text[:n] + "…"
 
 
-async def _detail(conn, kind: str, doc: dict) -> str:
+async def _detail(conn, kind: str, doc: dict, lang: str = i18n.DEFAULT) -> str:
     """What the human needs to decide an item, read from the stored document."""
+    def T(key: str, **kw) -> str:
+        return i18n.t(key, lang, **kw)
+
     b = doc["body"]
     last = (b.get("runs") or [{}])[-1]
+    spec = T("mcp.spec", text=_cut(b.get("spec"), 600))
     if kind == "paused":
-        return "\n".join(filter(None, ["Paused with the queue; resume it with queue_resume or in the UI.",
-                                       f"Spec: {_cut(b.get('spec'), 600)}", f"Worktree: {last.get('worktree', '')}"]))
+        return "\n".join(filter(None, [T("mcp.paused"), spec, T("mcp.worktree", text=last.get("worktree", ""))]))
     if kind == "in_pr":
-        return f"Merge the pull request on GitHub: {store.task_pr(doc)[0] or ''}\nSpec: {_cut(b.get('spec'), 600)}"
+        return f"{T('mcp.in_pr', url=store.task_pr(doc)[0] or '')}\n{spec}"
     if kind in ("blocked", "hold_before_merge"):
-        return "\n".join(filter(None, [f"Plan #{b.get('plan_id')}" if b.get("plan_id") else "",
-                                         f"Spec: {_cut(b.get('spec'), 600)}", f"Branch: {last.get('branch', '')}",
-                                         f"Why it stopped: {_cut(last.get('reason'))}" if last.get("reason") else ""]))
+        return "\n".join(filter(None, [T("mcp.plan", id=b.get("plan_id")) if b.get("plan_id") else "",
+                                         spec, T("mcp.branch", text=last.get("branch", "")),
+                                         T("mcp.why_stopped", text=_cut(last.get("reason"))) if last.get("reason") else ""]))
     if kind == "held":
         r = b.get("preflight") or {}
         revised = r.get("plan") or {}
         return "\n".join(filter(None, [
-            f"Preflight notes: {_cut(r.get('notes'))}",
-            "Revision proposed, tasks: " + "; ".join(t.get("title", "") for t in revised.get("tasks", []))
-            if revised else "No revision proposed.",
+            T("mcp.preflight_notes", text=_cut(r.get("notes"))),
+            T("mcp.revision", titles="; ".join(t.get("title", "") for t in revised.get("tasks", [])))
+            if revised else T("mcp.no_revision"),
             web.revision_triage_line(r.get("triage"))]))
     if kind == "smoke_test":
         runs = [r for r in b.get("smoke_tests", []) if r.get("report")]
-        return f"Last smoke_test: {_cut(runs[-1]['report'])}" if runs else "No smoke_test report."
+        return T("mcp.smoke", text=_cut(runs[-1]["report"])) if runs else T("mcp.no_smoke")
     if kind == "plans":
         if doc["type"] == "wave":
             return plans.wave_summary(doc, [await store.get_document(conn, f["plan_id"]) for f in b["features"]])
@@ -307,30 +310,32 @@ async def _detail(conn, kind: str, doc: dict) -> str:
         sha = str(last.get("merged_sha", ""))[:10]
         gates = await store.last_gate_results(conn, doc["id"])
         return "\n".join(filter(None, [
-            f"Review after merge: feature {doc['feature']} is in review_after_merge.",
-            f"Merged as {sha}; look at it with: git show {sha}" if sha else "",
-            "Gates of the last run: " + ", ".join(f"{g['gate']} {'passed' if g['passed'] else 'failed'}" for g in gates) if gates else "",
-            "Left open at merge:\n" + "\n".join(f"- {_cut(e, 400)}" for e in ends) if ends else "",
-            f"Spec: {_cut(b.get('spec'), 800)}"]))
+            T("mcp.after_merge", feature=doc["feature"]),
+            T("mcp.merged_as", sha=sha) if sha else "",
+            T("mcp.gates_last", gates=", ".join(
+                f"{g['gate']} {T('mcp.gate_passed' if g['passed'] else 'mcp.gate_failed')}" for g in gates)) if gates else "",
+            T("mcp.left_open") + "\n" + "\n".join(f"- {_cut(e, 400)}" for e in ends) if ends else "",
+            T("mcp.spec", text=_cut(b.get("spec"), 800))]))
     if kind == "decision":
         answers = (b.get("triage") or {}).get("answers") or {}
         return "\n".join(filter(None, [
-            "Rule conflict: the task followed one rule against another; fix the rule, or settle the decision."
-            + (f" Flags: {', '.join(f'{q}={a}' for q, a in answers.items())}." if answers else "")
+            T("mcp.conflict")
+            + (T("mcp.flags", flags=", ".join(f"{q}={a}" for q, a in answers.items())) if answers else "")
             if b.get("triage_conflict") else "",
-            "Triage gave up: it ran out of rounds without settling this deviation; accept or reject it."
-            if b.get("triage_exhausted") and not b.get("triage_conflict") else "",
-            f"Decision: {_cut(b.get('decision'))}", f"Context: {_cut(b.get('context'), 600)}",
-            f"Consequences: {_cut(b.get('consequences'), 600)}"]))
-    return f"Rule: {_cut(b.get('rule'))}\nWhy: {_cut(b.get('why'), 600)}\nLayers: {', '.join(doc['layers'] or []) or 'all'}"
+            T("mcp.exhausted") if b.get("triage_exhausted") and not b.get("triage_conflict") else "",
+            T("mcp.decision", text=_cut(b.get("decision"))), T("mcp.context", text=_cut(b.get("context"), 600)),
+            T("mcp.consequences", text=_cut(b.get("consequences"), 600))]))
+    return (f"{T('mcp.rule', text=_cut(b.get('rule')))}\n{T('mcp.why', text=_cut(b.get('why'), 600))}\n"
+            + T("mcp.layers", text=", ".join(doc["layers"] or []) or T("mcp.all_layers")))
 
 
-async def _choices(conn, kind: str, doc: dict) -> list[dict]:
+async def _choices(conn, kind: str, doc: dict, lang: str = i18n.DEFAULT) -> list[dict]:
     if kind == "after_merge":
-        return [{"action": "reviewed", "label": "Looks right", "effect": "The review is closed."},
-                {"action": "fix", "label": "Needs a fix", "effect": "Your reason becomes a fix task in the maintenance plan."}]
+        return [{"action": "reviewed", "label": i18n.t("mcp.review.reviewed", lang),
+                 "effect": i18n.t("mcp.review.reviewed_effect", lang)},
+                {"action": "fix", "label": i18n.t("mcp.review.fix", lang), "effect": i18n.t("mcp.review.fix_effect", lang)}]
     in_wave = await plans.wave_of(conn, doc) if doc["type"] == "plan" else None
-    return [{"action": a["to"], "label": a["label"], "effect": a["effect"]} for a in web.actions(doc, in_wave)]
+    return [{"action": a["to"], "label": a["label"], "effect": a["effect"]} for a in web.actions(doc, in_wave, lang)]
 
 
 @mcp.tool()
@@ -340,13 +345,13 @@ async def approvals_list(project: str) -> list[dict]:
     Bring each item to the person, discuss it, and resolve it with approval_resolve."""
     pool, _ = await services.get()
     async with pool.connection() as conn:
-        out = []
+        out, lang = [], i18n.lang_of(await web._gate_config(conn, project))
         for i in await web._queue(conn, project):
             d = i["doc"]
             out.append({"id": d["id"], "kind": i["kind"], "type": d["type"], "status": d["status"],
                         "title": d["body"].get("title") or _cut(d["body"].get("summary"), 80),
                         "feature": d["feature"], "blocks": i["kind"] in web.BLOCKING,
-                        "detail": await _detail(conn, i["kind"], d), "actions": await _choices(conn, i["kind"], d),
+                        "detail": await _detail(conn, i["kind"], d, lang), "actions": await _choices(conn, i["kind"], d, lang),
                         "url": f"{services.settings.public_url}/ui/p/{project}/documents/{d['id']}"})
     return out
 
@@ -372,17 +377,18 @@ async def approval_resolve(
         item = next((i for i in await web._queue(conn, project) if i["doc"]["id"] == doc_id), None)
         if not item:
             return {"error": f"#{doc_id} is {doc['status']} and waits on nobody"}
-        choice = next((c for c in await _choices(conn, item["kind"], doc) if c["action"] == action), None)
+        lang = i18n.lang_of(await web._gate_config(conn, project))
+        choice = next((c for c in await _choices(conn, item["kind"], doc, lang) if c["action"] == action), None)
         if not choice:
             return {"error": f"{action!r} is not an action for #{doc_id}; use one from approvals_list"}
         if action == "fix" and not reason.strip():
             return {"error": "a fix needs a reason: it becomes the fix task's instruction"}
         title = doc["body"].get("title") or doc["type"]
-        question = (f"{web.QUESTIONS.get((doc['type'], doc['status']), 'Resolve this?')}\n\n"
+        question = (f"{web.question(doc, lang) or i18n.t('mcp.resolve_default', lang)}\n\n"
                     f"#{doc_id} {title} ({doc['type']}, {doc['status']})\n\n"
-                    f"Action: {choice['label']}. {choice['effect']}"
-                    + (f"\n\nFix to queue: {reason}" if reason else "")
-                    + (f"\n\nThe agent's reasoning: {note}" if note else ""))
+                    + i18n.t("mcp.action", lang, label=choice["label"], effect=choice["effect"])
+                    + (f"\n\n{i18n.t('mcp.fix_to_queue', lang, reason=reason)}" if reason else "")
+                    + (f"\n\n{i18n.t('mcp.agent_reasoning', lang, note=note)}" if note else ""))
     answer = await _ask_human(ctx, question, link)
     if answer != "approved":
         return {"status": doc["status"], "human": answer, "url": link,

@@ -1,6 +1,6 @@
 import re
 
-from autonome_context.gates import FIELD_HELP, ROLE_GLOSS
+from autonome_context import i18n
 
 from test_web_settings import YAML, _fields, bare, client, saved  # noqa: F401  (fixtures)
 
@@ -100,7 +100,6 @@ def test_reset_is_a_bordered_small_button_not_a_link(client, project, saved):
 
 
 def test_help_texts_have_no_portuguese():
-    for label, help_text in FIELD_HELP.values():
-        _no_portuguese(label + " " + help_text)
-    for gloss in ROLE_GLOSS.values():
-        _no_portuguese(gloss)
+    for key, text in i18n.CATALOG["en"].items():
+        if key.startswith(("field.", "role.")):
+            _no_portuguese(text)

@@ -4,7 +4,8 @@ import typing
 import pytest
 from pydantic import BaseModel
 
-from autonome_context.gates import DEFAULT_MODELS, FIELD_HELP, ROLE_GLOSS, GateConfig
+from autonome_context import i18n
+from autonome_context.gates import DEFAULT_MODELS, GateConfig
 from autonome_context.settings_form import config_to_form, extra_checks, field_changes, form_to_config
 
 CATALOG = {"ui", "memory"}
@@ -251,11 +252,11 @@ def test_every_undescribed_field_has_help():
     for key in _described(GateConfig):
         # models is a dict of roles: the role name is not a path segment
         norm = ".".join(p for p in key.split(".") if p not in DEFAULT_MODELS)
-        if norm not in FIELD_HELP:
+        if not i18n.has(f"field.{norm}.label"):
             missing.append(key)
     assert missing == []
-    assert "permissions" in FIELD_HELP and "classifier" in FIELD_HELP["permissions"][1]
+    assert "classifier" in i18n.t("field.permissions.help")
 
 
 def test_role_gloss_covers_every_role():
-    assert set(ROLE_GLOSS) == set(DEFAULT_MODELS)
+    assert {k.removeprefix("role.") for k in i18n.CATALOG["en"] if k.startswith("role.")} == set(DEFAULT_MODELS)

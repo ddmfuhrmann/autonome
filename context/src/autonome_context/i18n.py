@@ -1,5 +1,7 @@
 """Text catalog for the UI and for texts built by code, in en and pt-BR (the project's `language`)."""
 
+from . import i18n_texts
+
 DEFAULT = "en"
 
 CATALOG: dict[str, dict[str, str]] = {
@@ -62,6 +64,14 @@ CATALOG: dict[str, dict[str, str]] = {
         "header.breadcrumb": "Trilha de navegação",
     },
 }
+
+
+CATALOG["en"].update(i18n_texts.EN)
+CATALOG["pt-BR"].update(i18n_texts.PT)
+
+
+def has(key: str) -> bool:
+    return key in CATALOG[DEFAULT]
 
 
 def lang_of(gate_config) -> str:

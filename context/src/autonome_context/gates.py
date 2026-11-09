@@ -158,66 +158,6 @@ DEFAULT_MODELS: dict[str, RoleModel] = {
 }
 
 
-# Label and one line for each config field that has no `description` in the schema, by config path
-# (list and dict levels leave no segment: `gates.name`, `models.effort`). The settings page shows them.
-FIELD_HELP: dict[str, tuple[str, str]] = {
-    "gates": ("Gates", "Run from cheapest to most expensive; the first one that blocks and fails stops the rest."),
-    "gates.name": ("Name", "Identifies the gate in results and failure messages."),
-    "gates.mode": ("Mode", "fix runs and moves on; block must pass for the task to continue."),
-    "gates.timeout_s": ("Timeout (s)", "Seconds until the gate is interrupted and counted as a failure."),
-    "retries": ("Retries", "How many times the implementer goes back to a task whose gates failed."),
-    "retries.max": ("Max retries", "Attempts after the first failure; beyond that the task is blocked."),
-    "retries.stop_on_repeat": ("Stop on repeat", "Blocks the task when the same failure shows up twice in a row."),
-    "budget": ("Budget", "Token and time limits per task and per plan."),
-    "budget.task_tokens": ("Task tokens", "Token ceiling for one task. Accepts 400k or 3M."),
-    "budget.task_minutes": ("Task minutes", "Minutes ceiling for one task."),
-    "budget.plan_tokens": ("Plan tokens", "Token ceiling for all the tasks of a plan. Accepts 400k or 3M."),
-    "hold_before_merge": ("Hold before merge", "Stops before merge until you approve. Blocks the queue."),
-    "hold_before_merge.features": ("Hold before merge", "Stops before merge until you approve. Blocks the queue."),
-    "review_after_merge": ("Review after merge", "Merges, then you review later. Never blocks."),
-    "review_after_merge.features": ("Review after merge", "Merges, then you review later. Never blocks."),
-    "schedules": ("Schedules", "Scheduled checks that only queue tasks into a maintenance plan."),
-    "schedules.name": ("Name", "Identifies the scheduled check."),
-    "schedules.kind": ("Kind", "command runs a command; doc-drift compares docs and code; main-red watches main; "
-                               "simplify reads recently changed code and proposes simplifications."),
-    "schedules.every_hours": ("Every (hours)", "Interval between two runs."),
-    "schedules.max_tasks": ("Max tasks", "Kind simplify only: most tasks one run queues, from 1 to 10. Empty: 3."),
-    "task_size": ("Task size", "How big one task may be; plans split bigger tasks and the runner records the ones that go over."),
-    "task_size.max_lines": ("Max lines", "Changed lines of code per task, tests and docs not counted. "
-                                         "Plans split bigger tasks; the runner records the ones that go over."),
-    "merge": ("Merge", "How a finished task reaches main."),
-    "merge.mode": ("Mode", "ff: the runner fast-forwards main. pr: it pushes the task's branch and opens a pull request."),
-    "merge.pr": ("Pull request", "manual: you merge it on GitHub. auto: GitHub merges it when the checks pass."),
-    "review": ("Review", "A reviewer reads each task's diff before merge."),
-    "review.enabled": ("Review diffs", "When off, tasks go to merge without the reviewer."),
-    "smoke_test": ("Smoke test", "Tries the finished feature in a running environment, with fakes and never real services."),
-    "smoke_test.checks": ("Checks", "Scripts that run against the live environment before the tester."),
-    "smoke_test.checks.name": ("Name", "Identifies the check in results."),
-    "smoke_test.checks.timeout_s": ("Timeout (s)", "Seconds until the check is interrupted and counted as a failure."),
-    "triage": ("Triage", "A classifier judges deviations in place of the human; the Jev key stays in the runner's environment."),
-    "triage.model": ("Model", "jev-latest, haiku or off; off does not write the block."),
-    "triage.fallback": ("Fallback", "Model used when the main one fails: haiku or off."),
-    "permissions": ("Permissions", "auto uses the Agent SDK classifier; the hard limits stay."),
-    "models": ("Models", "Model and effort of each role; roles you do not change keep the default."),
-    "models.model": ("Model", "The role's model name, for example sonnet or haiku."),
-    "models.effort": ("Effort", "How much the model thinks: low, medium, high, xhigh or max."),
-}
-
-# One line per agent role, for the models section.
-ROLE_GLOSS: dict[str, str] = {
-    "implementer": "Writes the code of each task.",
-    "reviewer": "Reads the task's diff before merge and sends back what blocks.",
-    "preflight": "Checks the plan against main before the first task.",
-    "tester": "Exercises the plan's criteria in the running app, in the smoke test.",
-    "retro": "Reads a wave's evidence and proposes conventions.",
-    "handoff": "Writes a session's handoff from the facts.",
-    "docs": "Rewrites the features' living docs.",
-    "simplifier": "Reads recently changed code and proposes simplification tasks.",
-    "staff": "Senior agent that takes over a task about to block: fixes it or the rule behind a gate, "
-             "closes it as already satisfied, or revises its spec.",
-}
-
-
 class GateConfig(_Strict):
     """Gates run cheapest first; the first blocking failure stops the rest."""
 

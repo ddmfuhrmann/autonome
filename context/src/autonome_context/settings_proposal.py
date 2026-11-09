@@ -7,7 +7,7 @@ import yaml
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
-from . import settings_form, store
+from . import i18n, settings_form, store
 from .gates import GateConfig
 
 NOTE_MAX = 500
@@ -20,7 +20,7 @@ def _slug_error(project: str) -> str | None:
     return None
 
 
-def _problems(text: str, note: str, catalog: set[str]) -> dict[str, str]:
+def _problems(text: str, note: str, catalog: set[str], lang: str = i18n.DEFAULT) -> dict[str, str]:
     if len(note) > NOTE_MAX:
         return {"note": f"The note has {len(note)} characters; the maximum is {NOTE_MAX}."}
     if settings_form._bad_name(note):
@@ -33,7 +33,7 @@ def _problems(text: str, note: str, catalog: set[str]) -> dict[str, str]:
         return {"yaml": f"Invalid YAML: {getattr(e, 'problem', None) or e}"}
     except Exception as e:  # schema error
         return {"yaml": str(e)}
-    return settings_form.extra_checks(cfg, catalog)
+    return settings_form.extra_checks(cfg, catalog, lang)
 
 
 async def propose(conn: AsyncConnection, project: str, yaml_text: str, note: str = "") -> dict:
@@ -41,7 +41,12 @@ async def propose(conn: AsyncConnection, project: str, yaml_text: str, note: str
     if error := _slug_error(project):
         return {"error": error, "problems": {"project": error}}
     catalog = {f["slug"] for f in await store.catalog(conn, project)}
-    if problems := _problems(yaml_text, note, catalog):
+    doc = await store.latest_of_type(conn, project, "gate_config")
+    try:
+        lang = i18n.lang_of(GateConfig.from_yaml(doc["body"]["yaml"])) if doc else i18n.DEFAULT
+    except Exception:  # a version the schema no longer reads
+        lang = i18n.DEFAULT
+    if problems := _problems(yaml_text, note, catalog, lang):
         return {"error": "The proposal was not saved.", "problems": problems}
     await store.ensure_project(conn, project)
     proposal = {"yaml": yaml_text, "note": note, "at": datetime.now(timezone.utc).isoformat()}

@@ -25,7 +25,7 @@ from starlette.templating import Jinja2Templates
 
 from . import evaluation, i18n, insights, plans, rules, services, settings_form, settings_proposal, store
 from .chunking import DEFAULT_STRATEGY, STRATEGIES
-from .gates import (DEFAULT_MODELS, FIELD_HELP, ROLE_GLOSS, Budget, Check, Gate, GateConfig, HoldBeforeMerge,
+from .gates import (DEFAULT_MODELS, Budget, Check, Gate, GateConfig, HoldBeforeMerge,
                     Merge, Retries, Review, ReviewAfterMerge, RoleModel, Schedule, SmokeTest, TaskSize, Triage)
 
 log = logging.getLogger(__name__)
@@ -113,7 +113,6 @@ templates.env.filters["table_cols"] = _table_cols
 DOC_TYPES = ["handoff", "plan", "task", "decision", "convention", "gate_config", "design", "feature_doc", "wave", "backlog"]
 MODES = ["vector", "hybrid", "fts"]
 REF_PREFIX = {"task": "T", "plan": "P", "wave": "W", "decision": "D", "handoff": "H", "convention": "C"}
-STATUS_LABELS = {"on_hold": "On hold", "in_pr": "In PR", "merge-failed": "Merge failed", "fts": "Full-text"}
 SEVERITY = {"high": "blocker", "medium": "major", "low": "minor"}
 
 
@@ -124,9 +123,9 @@ def ref(v, type: str | None = None) -> str:
     return f"{prefix}-{doc_id}" if prefix else f"#{doc_id}"
 
 
-def label(status) -> str:
+def label(status, lang: str = i18n.DEFAULT) -> str:
     s = str(status or "")
-    return STATUS_LABELS.get(s) or s.replace("_", " ").capitalize()
+    return i18n.t(f"status.{s}", lang) if i18n.has(f"status.{s}") else s.replace("_", " ").capitalize()
 
 
 TZ_NAME = re.compile(r"[A-Za-z0-9_+\-/]{1,64}")
@@ -234,9 +233,10 @@ def parse_diff(text: str | None) -> list[dict]:
     return files
 
 
-for _name, _fn in {"ref": ref, "label": label, "ago": ago, "when": when, "clock": clock, "hm": hm, "when_text": when_text, "tokens": tokens, "money": money,
+for _name, _fn in {"ref": ref, "ago": ago, "when": when, "clock": clock, "hm": hm, "when_text": when_text, "tokens": tokens, "money": money,
                    "diff_files": parse_diff, "spent": lambda t: _cost(t), "sev": lambda s: SEVERITY.get(s, "minor")}.items():
     templates.env.filters[_name] = _fn
+templates.env.filters["label"] = pass_context(lambda ctx, status: label(status, ctx.get("lang", i18n.DEFAULT)))
 
 
 # --- what is waiting on the human ----------------------------------------------------------------
@@ -346,53 +346,18 @@ async def render(request: Request, name: str, **ctx) -> Response:
 
 # --- decisions: the buttons a human gets, and what each one does ----------------------------------
 
-EFFECTS = {
-    ("wave", "draft", "approved"): "Every plan in the wave is approved; their tasks enter the queue and play "
-                                   "in the order shown, each plan after the ones it depends on.",
-    ("wave", "draft", "abandoned"): "The wave is dropped. Its plans stay drafts and can be approved on their own.",
-    ("wave", "approved", "abandoned"): "The wave is dropped. Its plans keep their own status; merged work stays on main.",
-    ("plan", "draft", "approved"): "Its tasks enter the queue and the runner plays them in order.",
-    ("plan", "draft", "abandoned"): "The plan is dropped; nothing is queued.",
-    ("plan", "approved", "abandoned"): "No task of the plan is played any more. Merged work stays on main.",
-    ("plan", "held", "revised"): "The unplayed tasks are replaced by the revised ones and the plan starts.",
-    ("plan", "held", "approved"): "The plan starts as written; the preflight notes stay attached to it.",
-    ("plan", "held", "abandoned"): "The plan is dropped; plans that wait for it never start.",
-    ("plan", "blocked", "approved"): "One more smoke_test, with fresh fix rounds.",
-    ("plan", "blocked", "done"): "The feature is done as it is; the plans after it may play.",
-    ("plan", "blocked", "abandoned"): "The plan is dropped; plans that wait for it never start.",
-    ("task", "on_hold", "released"): "The runner merges the branch into main next.",
-    ("task", "on_hold", "pending"): "Back to pending: a new session plays it again.",
-    ("task", "blocked", "pending"): "Back to pending: a new session plays it again.",
-    ("task", "in_pr", "pending"): "Back to pending: a new session plays it again; the pull request stays on GitHub.",
-    ("task", "blocked", "abandoned"): "The task is dropped; tasks that depend on it never start.",
-    ("task", "paused", "abandoned"): "The task is dropped and its kept session and worktree are not used again; "
-                                     "tasks that depend on it never start.",
-    ("task", "pending", "abandoned"): "The task is dropped; tasks that depend on it never start.",
-    ("convention", "proposed", "active"): "Injected into every agent session that touches its layers.",
-    ("convention", "proposed", "rejected"): "Dropped; retro will not propose it again from the same evidence.",
-    ("decision", "proposed", "accepted"): "Becomes a decision in effect for its feature; later plans respect it.",
-    ("decision", "proposed", "rejected"): "A task to undo it is queued in the maintenance plan.",
-    ("decision", "accepted", "superseded"): "Marked as no longer in effect.",
-}
-ACTION_LABELS = {
-    ("plan", "held", "revised"): "Accept revision", ("plan", "held", "approved"): "Keep original",
-    ("plan", "blocked", "approved"): "Try again", ("plan", "blocked", "done"): "Accept as is",
-    ("task", "on_hold", "released"): "Release to merge", ("task", "on_hold", "pending"): "Play again",
-    ("task", "blocked", "pending"): "Try again", ("convention", "proposed", "active"): "Adopt",
-}
-QUESTIONS = {
-    ("wave", "draft"): "Approve the whole wave?", ("plan", "draft"): "Approve this plan?",
-    ("plan", "held"): "Accept the revised plan?", ("plan", "blocked"): "The smoke_test kept failing. What now?",
-    ("task", "on_hold"): "Release this task to merge?", ("task", "blocked"): "Play it again?",
-    ("decision", "proposed"): "Accept this decision?", ("convention", "proposed"): "Adopt this convention?",
-}
-VERBS = {"approved": "Approve", "accepted": "Accept", "rejected": "Reject", "abandoned": "Abandon",
-         "released": "Release", "active": "Adopt", "superseded": "Supersede", "pending": "Play again", "done": "Done"}
 DANGER = {"abandoned", "rejected", "superseded"}
 APPROVE = {"approved", "accepted", "released", "revised", "active"}
 
 
-def actions(doc: dict, in_wave: dict | None = None) -> list[dict]:
+def _action_label(key: str, to: str, lang: str) -> str:
+    for k in (f"action.{key}", f"verb.{to}"):
+        if i18n.has(k):
+            return i18n.t(k, lang)
+    return label(to, lang)
+
+
+def actions(doc: dict, in_wave: dict | None = None, lang: str = i18n.DEFAULT) -> list[dict]:
     type_, status = doc["type"], doc["status"] or ""
     if type_ == "plan" and status == "held":
         tos = ["revised", "approved", "abandoned"] if doc["body"].get("preflight", {}).get("plan") \
@@ -404,10 +369,11 @@ def actions(doc: dict, in_wave: dict | None = None) -> list[dict]:
                if t == type_ and frm == status and "human" in actors]
     out = []
     for to in tos:
-        key = (type_, status, to)
-        out.append({"to": to, "label": ACTION_LABELS.get(key) or VERBS.get(to) or label(to),
-                    "effect": EFFECTS.get(key, "") + (f" It archives #{doc['body']['replaces']}, which it replaces."
-                                                      if key == ("convention", "proposed", "active") and doc["body"].get("replaces") else ""),
+        key = f"{type_}.{status}.{to}"
+        text = i18n.t(f"effect.{key}", lang) if i18n.has(f"effect.{key}") else ""
+        if key == "convention.proposed.active" and doc["body"].get("replaces"):
+            text += i18n.t("effect.replaces", lang, id=doc["body"]["replaces"])
+        out.append({"to": to, "label": _action_label(key, to, lang), "effect": text,
                     "style": "danger" if to in DANGER else "approve" if to in APPROVE else ""})
     # One recommended choice: the first approving one, else the first non-destructive one.
     for a in [a for a in out if a["style"] == "approve"][1:]:
@@ -485,7 +451,12 @@ def _t(ctx, key: str, **kw) -> str:
 
 
 templates.env.globals["t"] = _t
-templates.env.globals["question"] = lambda doc: QUESTIONS.get((doc["type"], doc["status"] or ""))
+def question(doc: dict, lang: str = i18n.DEFAULT) -> str | None:
+    key = f"question.{doc['type']}.{doc['status'] or ''}"
+    return i18n.t(key, lang) if i18n.has(key) else None
+
+
+templates.env.globals["question"] = pass_context(lambda ctx, doc: question(doc, ctx.get("lang", i18n.DEFAULT)))
 
 
 # --- reading tasks and plans ---------------------------------------------------------------------
@@ -748,7 +719,7 @@ async def document_page(request: Request) -> Response:
             return Response("not found", status_code=404)
         links = await store.links_of(conn, doc["id"])
         in_wave = await plans.wave_of(conn, doc) if doc["type"] == "plan" else None
-        ctx = {"doc": doc, "links": links, "in_wave": in_wave, "actions": actions(doc, in_wave),
+        ctx = {"doc": doc, "links": links, "in_wave": in_wave, "actions": actions(doc, in_wave, i18n.lang_of(await _gate_config(conn, project))),
                "nav_section": NAV_SECTION.get(doc["type"], "documents")}
         if doc["type"] == "wave":
             return await render(request, "wave.html", **ctx, **await _wave(conn, doc))
@@ -832,8 +803,8 @@ async def _task(conn, task: dict) -> dict:
             "events": await store.events(conn, task_id=task["id"], limit=400)}
 
 
-def _field_info() -> dict[str, tuple[str, str]]:
-    """(label, one line) of each config field by path: FIELD_HELP first, else the schema's own description."""
+def _field_info(lang: str = i18n.DEFAULT) -> dict[str, tuple[str, str]]:
+    """(label, one line) of each config field by path: the catalog's `field.<path>` first, else the schema's own description."""
     info: dict[str, tuple[str, str]] = {}
     for prefix, model in (("", GateConfig), ("gates", Gate), ("retries", Retries), ("budget", Budget),
                           ("task_size", TaskSize), ("merge", Merge), ("hold_before_merge", HoldBeforeMerge), ("review_after_merge", ReviewAfterMerge),
@@ -841,10 +812,22 @@ def _field_info() -> dict[str, tuple[str, str]]:
                           ("smoke_test.checks", Check), ("triage", Triage), ("models", RoleModel)):
         for name, f in model.model_fields.items():
             info[f"{prefix}.{name}" if prefix else name] = (name.replace("_", " ").capitalize(), f.description or "")
-    return {**info, **FIELD_HELP}
+    for key in i18n.CATALOG[i18n.DEFAULT]:
+        if key.startswith("field.") and key.endswith(".label"):
+            path = key[len("field."):-len(".label")]
+            info[path] = (i18n.t(key, lang), i18n.t(f"field.{path}.help", lang))
+    return info
 
 
-FIELD_INFO = _field_info()
+FIELD_INFO = {lang: _field_info(lang) for lang in i18n.CATALOG}
+
+
+def _doc_lang(doc: dict | None) -> str:
+    """The language of a saved gate config version (en when there is none or it no longer parses)."""
+    try:
+        return i18n.lang_of(GateConfig.from_yaml(doc["body"]["yaml"])) if doc else i18n.DEFAULT
+    except Exception:
+        return i18n.DEFAULT
 SETTINGS_SECTIONS = ["Gates", "Execution", "Human checkpoints", "Review", "Triage", "Smoke test", "Schedules",
                      "Agents", "Other"]
 
@@ -954,7 +937,7 @@ def _changed_sections(saved: dict[str, str], draft: dict[str, str]) -> list[str]
                    and (a.get(k) not in (None, "", []) or b.get(k) not in (None, "", [])))]
 
 
-def _parse_yaml(text: str, catalog: set[str]) -> tuple[GateConfig | None, str | None, int | None, dict[str, str]]:
+def _parse_yaml(text: str, catalog: set[str], lang: str = i18n.DEFAULT) -> tuple[GateConfig | None, str | None, int | None, dict[str, str]]:
     """(config, error, line of a syntax error, extra checks by field): the config is None when the text is not valid."""
     try:
         cfg = GateConfig.from_yaml(text)
@@ -962,10 +945,11 @@ def _parse_yaml(text: str, catalog: set[str]) -> tuple[GateConfig | None, str | 
         mark = getattr(e, "problem_mark", None)
         line = mark.line + 1 if mark else None
         problem = getattr(e, "problem", None) or str(e)
-        return None, f"Invalid YAML{f' at line {line}' if line else ''}: {problem}", line, {}
+        key = "settings.invalid_yaml_at" if line else "settings.invalid_yaml"
+        return None, i18n.t(key, lang, line=line, problem=problem), line, {}
     except Exception as e:  # schema error
         return None, str(e), None, {}
-    return cfg, None, None, settings_form.extra_checks(cfg, catalog)
+    return cfg, None, None, settings_form.extra_checks(cfg, catalog, lang)
 
 
 def _version_origin(body: dict) -> str | None:
@@ -993,7 +977,7 @@ def _canonical(cfg: GateConfig) -> str:
 
 
 def _review_context(doc: dict | None, new_cfg: GateConfig, text: str, origin: str, note: str,
-                    note_error: str | None, stale: bool) -> dict:
+                    note_error: str | None, stale: bool, lang: str = i18n.DEFAULT) -> dict:
     """What the review page shows: the changes in words, the diff of the canonical YAML, and what will be saved."""
     old_text, old_cfg = "", None
     if doc:
@@ -1004,7 +988,7 @@ def _review_context(doc: dict | None, new_cfg: GateConfig, text: str, origin: st
         except Exception:  # a version saved before the schema changed: diff its text as it is
             pass
     new_text = _canonical(new_cfg)
-    changes = settings_form.field_changes(old_cfg, new_cfg) if old_cfg or not doc else []
+    changes = settings_form.field_changes(old_cfg, new_cfg, lang) if old_cfg or not doc else []
     diff = list(difflib.unified_diff(old_text.splitlines(), new_text.splitlines(),
                                      f"v{doc['version']}" if doc else "defaults", "draft", lineterm=""))
     return {"changes": changes, "diff": diff, "text": text, "origin": origin, "note": note,
@@ -1044,6 +1028,7 @@ async def settings_page(request: Request) -> Response:
             return Response("not found", status_code=404)
         catalog = [f["slug"] for f in await store.catalog(conn, project)]
         doc = await store.latest_of_type(conn, project, "gate_config")
+        lang = _doc_lang(doc)
         has_proposal = await settings_proposal.get(conn, project) is not None
         if request.method == "POST":
             data = await request.form()
@@ -1056,10 +1041,10 @@ async def settings_page(request: Request) -> Response:
                 empty_cfg = GateConfig()
                 review = (empty_cfg, _canonical(empty_cfg), "form")
                 return await render(request, "settings_review.html",
-                                    **_review_context(None, *review, "", None, False))
+                                    **_review_context(None, *review, "", None, False, lang))
             if "yaml" in data:
                 text, view = str(data["yaml"]), "yaml"
-                parsed, error, error_line, checks = _parse_yaml(text, set(catalog))
+                parsed, error, error_line, checks = _parse_yaml(text, set(catalog), lang)
                 if parsed is not None and action == "view_form":
                     view, draft_cfg, errors = "form", parsed, checks
                 elif checks:
@@ -1068,17 +1053,17 @@ async def settings_page(request: Request) -> Response:
                     origin = "form" if data.get("origin") == "form" else "yaml"
                     review = (parsed, text, origin)
                 elif parsed is not None:
-                    notice = "Valid. Nothing was saved."
+                    notice = i18n.t("settings.valid_nothing_saved", lang)
             else:
                 posted, view = _apply_row_buttons(_posted(data), settings_form.config_to_form(GateConfig())), "form"
-                draft_dict, errors = settings_form.form_to_config(posted, set(catalog))
+                draft_dict, errors = settings_form.form_to_config(posted, set(catalog), lang)
                 if action == "view_yaml" and not errors:
                     text, view = yaml.safe_dump(draft_dict, sort_keys=False, allow_unicode=True), "yaml"
                 elif not errors and action in ("review", "save"):
                     cfg = GateConfig.model_validate(draft_dict)
                     review = (cfg, yaml.safe_dump(draft_dict, sort_keys=False, allow_unicode=True), "form")
                 elif not errors and action == "validate":
-                    notice = "Valid. Nothing was saved."
+                    notice = i18n.t("settings.valid_nothing_saved", lang)
             if review is not None:
                 note = str(data.get("note", ""))
                 base_version = str(data.get("base_version", ""))
@@ -1097,9 +1082,9 @@ async def settings_page(request: Request) -> Response:
                         except store.StaleVersion:
                             stale = True
                             doc = await store.latest_of_type(conn, project, "gate_config")
-                    review_ctx = _review_context(doc, review[0], review[1], review[2], note, note_error, stale)
+                    review_ctx = _review_context(doc, review[0], review[1], review[2], note, note_error, stale, lang)
                     return await render(request, "settings_review.html", **review_ctx)
-                review_ctx = _review_context(doc, review[0], review[1], review[2], "", None, False)
+                review_ctx = _review_context(doc, review[0], review[1], review[2], "", None, False, lang)
                 return await render(request, "settings_review.html", **review_ctx)
         pending = await store.pending_gates(conn, project)
         runner = await store.runner_status(conn, project)
@@ -1132,12 +1117,12 @@ async def settings_page(request: Request) -> Response:
         else:
             form = same = saved_form
         problems = [{"key": k, "message": m, "anchor": _anchor(k, form)} for k, m in errors.items()]
-        ctx |= {"form": form, "defaults": defaults, "info": FIELD_INFO, "errors": errors, "problems": problems,
+        ctx |= {"form": form, "defaults": defaults, "info": FIELD_INFO[lang], "errors": errors, "problems": problems,
                 "bad_sections": sorted({_section_of(k) for k in errors}),
                 "bad_rows": {f"{m.group(1)}-{m.group(2)}" for k in errors
                              if (m := re.match(r"^(gates|schedules|smoke_test-checks|models)-(\w+?)-", k))},
                 "changed_sections": _changed_sections(saved_form, same), "features": catalog,
-                "roles": [(r, ROLE_GLOSS.get(r, "")) for r in DEFAULT_MODELS],
+                "roles": [(r, i18n.t(f"role.{r}", lang) if i18n.has(f"role.{r}") else "") for r in DEFAULT_MODELS],
                 "gates": _form_rows(form, "gates", _GATE_ROW),
                 "schedules": _form_rows(form, "schedules", _SCHEDULE_ROW),
                 "checks": _form_rows(form, "smoke_test-checks", _CHECK_ROW),
@@ -1159,6 +1144,7 @@ async def settings_proposal_page(request: Request) -> Response:
         if proposal is None:
             return RedirectResponse(settings_url, status_code=303)
         doc = await store.latest_of_type(conn, project, "gate_config")
+        lang = _doc_lang(doc)
         catalog = {f["slug"] for f in await store.catalog(conn, project)}
         text, note, stale, note_error = proposal["yaml"], proposal.get("note", ""), False, None
         action, base_version = "", ""
@@ -1169,7 +1155,7 @@ async def settings_proposal_page(request: Request) -> Response:
                 await settings_proposal.clear(conn, project)
                 return RedirectResponse(settings_url, status_code=303)
             note, base_version = str(data.get("note", "")), str(data.get("base_version", ""))
-        cfg, error, _, checks = _parse_yaml(text, catalog)
+        cfg, error, _, checks = _parse_yaml(text, catalog, lang)
         if cfg is None or checks:
             ctx = {"changes": [], "diff": [], "text": text, "origin": "yaml", "note": note, "note_error": None,
                    "stale": False, "base_version": doc["version"] if doc else 0, "nothing_changed": False,
@@ -1194,7 +1180,7 @@ async def settings_proposal_page(request: Request) -> Response:
                 except store.StaleVersion:
                     stale = True
                     doc = await store.latest_of_type(conn, project, "gate_config")
-    ctx = _review_context(doc, cfg, text, "yaml", note, note_error, stale) | {"proposal": True}
+    ctx = _review_context(doc, cfg, text, "yaml", note, note_error, stale, lang) | {"proposal": True}
     return await render(request, "settings_review.html", **ctx)
 
 
@@ -1206,7 +1192,7 @@ def _readable_cfg(text: str) -> GateConfig | None:
         return None
 
 
-def _version_rows(versions: list[dict]) -> list[dict]:
+def _version_rows(versions: list[dict], lang: str = i18n.DEFAULT) -> list[dict]:
     """Newest first: each version with its origin, note and what changed against the previous one."""
     ordered = sorted(versions, key=lambda v: v["version"])
     rows, prev = [], None
@@ -1215,11 +1201,11 @@ def _version_rows(versions: list[dict]) -> list[dict]:
         if cfg is None:
             changes = None
         elif prev is None:
-            changes = settings_form.field_changes(None, cfg)
+            changes = settings_form.field_changes(None, cfg, lang)
         elif prev[1] is None:
-            changes = ["the previous version does not read in the current schema"]
+            changes = [i18n.t("changes.prev_unreadable", lang)]
         else:
-            changes = settings_form.field_changes(prev[1], cfg)
+            changes = settings_form.field_changes(prev[1], cfg, lang)
         rows.append({"version": v["version"], "created_at": v["created_at"], "readable": cfg is not None,
                      "origin": _version_origin(v["body"]), "note": v["body"].get("note"), "changes": changes})
         prev = (v["version"], cfg)
@@ -1256,6 +1242,10 @@ def _leaving_gates(versions: list[dict], n: int) -> list[dict]:
     return [g for g in latest if g["name"] in from_plans and g["name"] not in have]
 
 
+def _versions_lang(versions: list[dict]) -> str:
+    return _doc_lang(max(versions, key=lambda v: v["version"]) if versions else None)
+
+
 async def _version_of(conn, project: str, n: int) -> tuple[list[dict], dict | None]:
     versions = await store.gate_config_versions(conn, project)
     return versions, next((v for v in versions if v["version"] == n), None)
@@ -1268,7 +1258,7 @@ async def settings_versions_page(request: Request) -> Response:
         if not await store.project_exists(conn, project):
             return Response("not found", status_code=404)
         versions = await store.gate_config_versions(conn, project)
-    return await render(request, "settings_versions.html", rows=_version_rows(versions), detail=None)
+    return await render(request, "settings_versions.html", rows=_version_rows(versions, _versions_lang(versions)), detail=None)
 
 
 async def settings_version_page(request: Request) -> Response:
@@ -1293,7 +1283,7 @@ async def settings_version_page(request: Request) -> Response:
     text = v["body"].get("yaml", "")
     old_text = against["body"].get("yaml", "") if against else ""
     cfg, old_cfg = _readable_cfg(text), _readable_cfg(old_text) if against else None
-    changes = settings_form.field_changes(old_cfg, cfg) if cfg and (old_cfg or not against) else None
+    changes = settings_form.field_changes(old_cfg, cfg, _versions_lang(versions)) if cfg and (old_cfg or not against) else None
     diff = list(difflib.unified_diff(old_text.splitlines(), text.splitlines(),
                                      f"v{against_n}" if against else "empty", f"v{n}", lineterm=""))
     detail = {"version": n, "created_at": v["created_at"], "origin": _version_origin(v["body"]),
@@ -1317,7 +1307,7 @@ async def settings_restore(request: Request) -> Response:
         return Response("not found", status_code=404)
     text = v["body"].get("yaml", "")
     if _readable_cfg(text) is None:
-        return Response("this version does not read in the current schema and cannot be restored", status_code=409)
+        return Response(i18n.t("settings.version_unreadable", _doc_lang(latest_doc)), status_code=409)
     data = await request.form()
     leaving = _leaving_gates(versions, n)
     kept = {str(k) for k in data.getlist("keep")} & {g["name"] for g in leaving}
@@ -1325,14 +1315,15 @@ async def settings_restore(request: Request) -> Response:
         raw = yaml.safe_load(text) or {}
         raw["gates"] = list(raw.get("gates", [])) + [g for g in leaving if g["name"] in kept]
         text = yaml.safe_dump(raw, sort_keys=False, allow_unicode=True)
-    cfg, error, _, checks = _parse_yaml(text, catalog)
+    lang = _doc_lang(latest_doc)
+    cfg, error, _, checks = _parse_yaml(text, catalog, lang)
     if cfg is None or checks:
         message = error or "\n".join(checks.values())
         return await render(request, "settings_versions.html", rows=None, restore_error=message,
                             detail={"version": n, "created_at": v["created_at"], "origin": _version_origin(v["body"]),
                                     "note": v["body"].get("note"), "text": text, "readable": True, "against": None,
                                     "changes": None, "diff": [], "leaving": leaving})
-    ctx = _review_context(latest_doc, cfg, text, "yaml", f"Restaurada da v{n}", None, False)
+    ctx = _review_context(latest_doc, cfg, text, "yaml", i18n.t("settings.restored_note", lang, n=n), None, False, lang)
     ctx |= {"restore_n": n, "leaving": [{"name": g["name"], "kept": g["name"] in kept} for g in leaving],
             "kept": sorted(kept)}
     return await render(request, "settings_review.html", **ctx)
@@ -1343,6 +1334,7 @@ async def approvals_page(request: Request) -> Response:
     kind = request.query_params.get("kind")
     pool, _ = await services.get()
     async with pool.connection() as conn:
+        lang = i18n.lang_of(await _gate_config(conn, project))
         everything = await _queue(conn, project)
         items = [i for i in everything if i["kind"] in BLOCKING]
         review = [i for i in everything if i["kind"] not in BLOCKING]
@@ -1350,7 +1342,7 @@ async def approvals_page(request: Request) -> Response:
         shown = [i for i in everything if i["kind"] == kind] if kind else items
         for item in shown + (review if not kind else []):
             doc = item["doc"]
-            item["actions"] = actions(doc)
+            item["actions"] = actions(doc, lang=lang)
             if doc["type"] == "wave":
                 item["plans"] = [await store.get_document(conn, f["plan_id"]) for f in doc["body"]["features"]]
             elif doc["type"] == "plan":
