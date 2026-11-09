@@ -476,7 +476,7 @@ def wave_summary(wave: dict, wave_plans: list[dict]) -> str:
 
 
 async def reject_decision(conn: AsyncConnection, indexer: store.Indexer, decision_id: int,
-                          actor: rules.Actor = "human") -> dict:
+                          actor: rules.Actor = "human", acceptance: list[str] | None = None) -> dict:
     """The human, or the runner with a triage verdict. A rejected deviation is undone, not just
     remembered: a task to change it goes into the project's maintenance plan."""
     async with conn.transaction():
@@ -485,14 +485,18 @@ async def reject_decision(conn: AsyncConnection, indexer: store.Indexer, decisio
         b = d["body"]
         last = (b.get("triage_history") or [{}])[-1]
         who = f"The triage ({last.get('backend')})" if actor == "runner" and last.get("backend") else "The human"
-        original = await _original_acceptance(conn, last, handoffs)
+        chosen = [a for a in acceptance or [] if a.strip()]
+        original = chosen or await _original_acceptance(conn, last, handoffs)
         ref = f"Decision #{decision_id}" + (f", recorded by handoff #{handoffs[0]}." if handoffs else ".")
         spec = (f"{who} rejected this choice, made in an earlier session: {b.get('title')}.\n\n"
                 f"What was done and why: {b.get('decision', '')}\n\n")
         if original:
-            spec += ("Make the code meet the original acceptance below without this choice, following the plan "
-                     "and the conventions that apply.\n\nOriginal acceptance:\n"
-                     + "\n".join(f"- {a}" for a in original) + f"\n\n{ref}")
+            spec += (("Make the code meet the acceptance below, chosen by the human as what should hold instead of "
+                      "this choice, following the plan and the conventions that apply.\n\nChosen acceptance:\n")
+                     if chosen else
+                     ("Make the code meet the original acceptance below without this choice, following the plan "
+                      "and the conventions that apply.\n\nOriginal acceptance:\n"))
+            spec += "\n".join(f"- {a}" for a in original) + f"\n\n{ref}"
         else:
             spec += f"Change the code so it no longer does this, following the plan and the conventions that apply. {ref}"
         return await store.enqueue_task(conn, indexer, d["project"], title=f"Undo: {b.get('title')}", spec=spec,

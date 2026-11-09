@@ -44,6 +44,37 @@ def _reasons(answers: dict, reject_at: float, lang: str) -> list[str]:
     return out
 
 
+OTHER = "other"
+
+
+class BadOption(ValueError):
+    """The option sent to reject a decision is not one of its options."""
+
+
+def reject_options(doc: dict) -> list[dict]:
+    """What could have been meant to hold instead, to reject a decision with: each acceptance item of the task,
+    each out-of-scope item of the plan and "other" (free text). Ids are 1, 2, ... then "other"."""
+    asked = decision_card(doc)["pedia"]
+    out = [{"id": str(i), "text": text, "source": source}
+           for i, (text, source) in enumerate([(a, "acceptance") for a in asked["acceptance"]]
+                                              + [(a, "out_of_scope") for a in asked["out_of_scope"]], start=1)]
+    return out + [{"id": OTHER, "text": "", "source": OTHER}]
+
+
+def chosen_acceptance(doc: dict, option: str | None, note: str = "") -> list[str] | None:
+    """The acceptance an undo should carry for the chosen option; None keeps the original acceptance.
+    Raises BadOption when the id is not one of the options."""
+    option = (option or "").strip()
+    if not option:
+        return None
+    match = next((o for o in reject_options(doc) if o["id"] == option), None)
+    if not match:
+        raise BadOption(f"option {option!r} is not one of the options of #{doc.get('id')}")
+    if match["id"] == OTHER:
+        return [note.strip()] if note.strip() else None
+    return [match["text"]]
+
+
 def decision_card(doc: dict, reject_at: float | None = None, lang: str = i18n.DEFAULT) -> dict:
     """The card of a decision: what was done and why, what the task and plan asked, why the triage sent it
     here, what each button does and the verdict. Without a triage history only the first and the effects."""

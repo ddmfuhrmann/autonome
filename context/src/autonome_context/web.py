@@ -394,10 +394,12 @@ async def _retire_replaced(conn, convention: dict) -> None:
         await store.set_status(conn, old["id"], "archived")
 
 
-async def decide(conn, indexer, doc: dict, to: str) -> str:
+async def decide(conn, indexer, doc: dict, to: str, option: str | None = None, note: str = "") -> str:
     """Applies a human's decision, from the UI or confirmed in a session (approval_resolve). Returns
-    the new status."""
+    the new status. `option` (with `note` for "other") picks what should hold instead when rejecting a
+    decision; an id that is not one of its options raises cards.BadOption before anything changes."""
     doc_id = doc["id"]
+    acceptance = cards.chosen_acceptance(doc, option, note) if doc["type"] == "decision" and to == "rejected" else None
     if doc["type"] == "plan" and doc["status"] == "held" and to in ("revised", "approved"):
         await plans.resolve_preflight(conn, indexer, doc_id, accept=to == "revised")
     elif doc["type"] == "plan" and doc["status"] == "blocked" and to == "approved":
@@ -409,7 +411,7 @@ async def decide(conn, indexer, doc: dict, to: str) -> str:
     elif doc["type"] == "wave" and to == "approved":
         await plans.approve_wave(conn, indexer, doc_id)
     elif doc["type"] == "decision" and doc["status"] == "proposed" and to == "rejected":
-        await plans.reject_decision(conn, indexer, doc_id)
+        await plans.reject_decision(conn, indexer, doc_id, acceptance=acceptance)
     elif doc["type"] == "plan" and to == "abandoned":
         async with conn.transaction():
             await rules.transition(conn, doc_id, "abandoned", "human")
@@ -727,6 +729,7 @@ async def document_page(request: Request) -> Response:
                "nav_section": NAV_SECTION.get(doc["type"], "documents")}
         if doc["type"] == "decision":
             ctx["card"] = cards.decision_card(doc, cfg.triage.reject_at if cfg and cfg.triage else None, lang)
+            ctx["reject_options"] = cards.reject_options(doc) if doc["status"] == "proposed" else []
         if doc["type"] == "wave":
             return await render(request, "wave.html", **ctx, **await _wave(conn, doc))
         if doc["type"] == "plan":
@@ -1435,7 +1438,9 @@ async def transition(request: Request) -> Response:
             doc = await store.get_document(conn, doc_id)
             if not doc or doc["project"] != project:
                 return failed("not found", 404)
-            now = await decide(conn, indexer, doc, to)
+            now = await decide(conn, indexer, doc, to, str(form.get("option") or ""), str(form.get("note") or ""))
+    except cards.BadOption as e:
+        return failed(str(e), 400)
     except rules.Forbidden as e:
         return failed(str(e), 409)
     except Exception as e:  # the database or the context restarting: say so, never pretend it worked

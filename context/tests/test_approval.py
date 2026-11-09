@@ -141,3 +141,22 @@ def test_an_item_is_resolved_only_with_the_humans_yes(server, project, blocked, 
     assert "Try again" in asked[0] and "The agent's reasoning: the build failure was flaky" in asked[0]
     again, _ = call(server, "approval_resolve", args, "accept")
     assert "waits on nobody" in again["error"]
+
+
+def test_rejecting_a_decision_with_an_option_in_the_session(server, project, run_db, indexer):
+    async def go(conn):
+        d = await store.create_document(conn, indexer, project=project, type="decision", status="proposed", body={
+            "title": "Dict", "decision": "d", "deviation": True, "triage_history": [{
+                "verdict": "escalate", "state": {"task": {"acceptance": ["a one", "a two"]}}}]})
+        await conn.commit()
+        return d
+    d = run_db(go)
+    items, _ = call(server, "approvals_list", {"project": project}, None)
+    [item] = [i for i in (items if isinstance(items, list) else [items]) if i["id"] == d]
+    assert [o["text"] for o in item["options"]] == ["a one", "a two", ""]
+    bad, _ = call(server, "approval_resolve", {"project": project, "doc_id": d, "action": "rejected", "option": "7"}, "accept")
+    assert "option '7'" in bad["error"] and status(run_db, d) == "proposed"
+    result, _ = call(server, "approval_resolve", {"project": project, "doc_id": d, "action": "rejected", "option": "2"}, "accept")
+    assert result["status"] == "rejected"
+    [undo] = [t for t in run_db(lambda c: store.list_documents(c, project, type="task")) if t["body"]["title"].startswith("Undo:")]
+    assert undo["body"]["acceptance"] == ["a two", "the feature's gate passes"]

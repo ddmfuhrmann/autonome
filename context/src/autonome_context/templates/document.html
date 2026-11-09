@@ -47,6 +47,24 @@
       <h2>{{ t('card.effects') }}</h2>
       <dl class="kv">{% for e in card.efeitos %}<dt>{{ e.label }}</dt><dd>{{ e.text }}</dd>{% endfor %}</dl>
       {% if card.veredito %}<p>{{ t('card.verdict_label') }}: {{ card.veredito }}</p>{% endif %}
+      {% if reject_options %}
+      <h2>{{ t('card.reject_title') }}</h2>
+      <form method="post" action="/ui/p/{{ project }}/documents/{{ doc.id }}/transition" class="stack">
+        <label>
+          <input type="radio" name="option" value="" checked>
+          {{ t('card.reject_preview', title=doc.body.title, option=t('card.reject_original')) }}
+        </label>
+        {% for o in reject_options %}
+        <label>
+          <input type="radio" name="option" value="{{ o.id }}">
+          {% if o.id == 'other' %}{{ t('card.reject_other') }}: {{ t('card.reject_preview', title=doc.body.title, option=t('card.reject_preview_other')) }}
+          {% else %}{{ t('card.reject_preview', title=doc.body.title, option=o.text) }}{% endif %}
+        </label>
+        {% endfor %}
+        <textarea name="note" rows="2" placeholder="{{ t('card.reject_other_hint') }}"></textarea>
+        <button class="btn btn--danger-solid" name="to" value="rejected" type="submit">{{ t('verb.rejected') }}</button>
+      </form>
+      {% endif %}
     </section>
     {% endif %}
     {% if doc.type == 'decision' and doc.body.human_choice %}

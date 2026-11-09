@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from . import api, backlog, evaluation, history, i18n, imports, insights, plans, rules, services, settings_proposal, store, web
+from . import api, backlog, cards, evaluation, history, i18n, imports, insights, plans, rules, services, settings_proposal, store, web
 from .chunking import DEFAULT_STRATEGY, STRATEGIES
 from .handoff import Handoff
 from .migrate import migrate
@@ -348,11 +348,14 @@ async def approvals_list(project: str) -> list[dict]:
         out, lang = [], i18n.lang_of(await web._gate_config(conn, project))
         for i in await web._queue(conn, project):
             d = i["doc"]
-            out.append({"id": d["id"], "kind": i["kind"], "type": d["type"], "status": d["status"],
-                        "title": d["body"].get("title") or _cut(d["body"].get("summary"), 80),
-                        "feature": d["feature"], "blocks": i["kind"] in web.BLOCKING,
-                        "detail": await _detail(conn, i["kind"], d, lang), "actions": await _choices(conn, i["kind"], d, lang),
-                        "url": f"{services.settings.public_url}/ui/p/{project}/documents/{d['id']}"})
+            item = {"id": d["id"], "kind": i["kind"], "type": d["type"], "status": d["status"],
+                    "title": d["body"].get("title") or _cut(d["body"].get("summary"), 80),
+                    "feature": d["feature"], "blocks": i["kind"] in web.BLOCKING,
+                    "detail": await _detail(conn, i["kind"], d, lang), "actions": await _choices(conn, i["kind"], d, lang),
+                    "url": f"{services.settings.public_url}/ui/p/{project}/documents/{d['id']}"}
+            if d["type"] == "decision" and d["status"] == "proposed":
+                item["options"] = cards.reject_options(d)
+            out.append(item)
     return out
 
 
@@ -364,6 +367,8 @@ async def approval_resolve(
     ctx: Context,
     reason: Annotated[str, Field(description="for an after-merge review fix: what to fix; it becomes the fix task's spec")] = "",
     note: Annotated[str, Field(description="why you recommend it, shown to the human as your words")] = "",
+    option: Annotated[str, Field(description="rejecting a decision: the id of one of its `options` from approvals_list "
+                                             "(what should hold instead); with 'other', `reason` is the text")] = "",
 ) -> dict:
     """Resolve one waiting item, only with the human's yes: the item and the chosen action go to the
     person through their client (MCP elicitation), and the agent cannot answer it. Discuss it with
@@ -381,6 +386,11 @@ async def approval_resolve(
         choice = next((c for c in await _choices(conn, item["kind"], doc, lang) if c["action"] == action), None)
         if not choice:
             return {"error": f"{action!r} is not an action for #{doc_id}; use one from approvals_list"}
+        if option and doc["type"] == "decision" and action == "rejected":
+            try:
+                cards.chosen_acceptance(doc, option, reason)
+            except cards.BadOption as e:
+                return {"error": str(e)}
         if action == "fix" and not reason.strip():
             return {"error": "a fix needs a reason: it becomes the fix task's instruction"}
         title = doc["body"].get("title") or doc["type"]
@@ -401,7 +411,7 @@ async def approval_resolve(
             if action == "fix":
                 fix = await plans.after_merge_fix(conn, indexer, doc_id, reason)
                 return {"status": "fix queued", "fix_task_id": fix["task_id"], "human": "approved", "url": link}
-            return {"status": await web.decide(conn, indexer, doc, action), "human": "approved", "url": link}
+            return {"status": await web.decide(conn, indexer, doc, action, option, reason), "human": "approved", "url": link}
         except rules.Forbidden as e:
             return {"error": str(e)}
 

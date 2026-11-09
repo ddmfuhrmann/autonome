@@ -932,3 +932,77 @@ def test_rejecting_twice_does_not_queue_two_undos(run_db, indexer, project):
     with pytest.raises(rules.Forbidden, match="may not move decision"):
         run_db(lambda c: plans.reject_decision(c, indexer, d))
     assert len(undos(run_db, project)) == 1
+
+
+def with_state(run_db, indexer, d):
+    state = {"task": {"title": "T", "acceptance": ["no real clock", "fake assertions"]},
+             "plan": {"out_of_scope": ["analytics"]}}
+
+    async def go(conn):
+        doc = await store.get_document(conn, d)
+        await store.add_version(conn, indexer, d, {**doc["body"], "triage_history": [{**verdict("escalate"), "state": state}]})
+        await conn.commit()
+    run_db(go)
+
+
+def test_rejecting_with_an_option_makes_it_the_undos_acceptance(client, project, run_db, indexer):
+    d, _ = seed(run_db, indexer, project, with_task=False)
+    with_state(run_db, indexer, d)
+    r = client.post(f"/ui/p/{project}/documents/{d}/transition", data={"to": "rejected", "option": "2"}, headers=FETCH)
+    assert r.status_code == 200 and r.json()["status"] == "rejected"
+    [undo] = undos(run_db, project)
+    assert undo["body"]["acceptance"] == ["fake assertions", "the feature's gate passes"]
+    assert "chosen by the human" in undo["body"]["spec"] and "- fake assertions" in undo["body"]["spec"]
+
+
+def test_rejecting_with_other_uses_the_text_or_the_original_acceptance(client, project, run_db, indexer):
+    d, _ = seed(run_db, indexer, project, with_task=False)
+    with_state(run_db, indexer, d)
+    d2, _ = seed(run_db, indexer, project, session="s-2", title="Other", with_task=False)
+    with_state(run_db, indexer, d2)
+    data = {"to": "rejected", "option": "other"}
+    assert client.post(f"/ui/p/{project}/documents/{d}/transition", data={**data, "note": " use a fake clock "}, headers=FETCH).status_code == 200
+    assert client.post(f"/ui/p/{project}/documents/{d2}/transition", data={**data, "note": ""}, headers=FETCH).status_code == 200
+    by_title = {u["body"]["title"]: u["body"]["acceptance"] for u in undos(run_db, project)}
+    assert by_title["Undo: Dict"] == ["use a fake clock", "the feature's gate passes"]
+    assert by_title["Undo: Other"] == ["no real clock", "fake assertions", "the feature's gate passes"]
+
+
+def test_an_unknown_option_is_a_400_and_nothing_is_rejected(client, project, run_db, indexer):
+    d, _ = seed(run_db, indexer, project, with_task=False)
+    with_state(run_db, indexer, d)
+    r = client.post(f"/ui/p/{project}/documents/{d}/transition", data={"to": "rejected", "option": "9"}, headers=FETCH)
+    assert r.status_code == 400 and "option '9'" in r.json()["error"]
+    assert status(run_db, d) == "proposed" and undos(run_db, project) == []
+
+
+def with_acceptance(run_db, indexer, d, acceptance):
+    async def go(conn):
+        doc = await store.get_document(conn, d)
+        state = {"task": {"acceptance": acceptance}}
+        await store.add_version(conn, indexer, d, {**doc["body"], "triage_history": [{**verdict("escalate"), "state": state}]})
+        await conn.commit()
+    run_db(go)
+
+
+def test_the_decision_page_offers_the_options_with_a_preview(client, project, run_db, indexer):
+    d, _ = seed(run_db, indexer, project, with_task=False)
+    with_acceptance(run_db, indexer, d, ["alpha", "beta"])
+    html = client.get(f"/ui/p/{project}/documents/{d}").text
+    for value in ('value="1"', 'value="2"', 'value="other"'):
+        assert value in html
+    assert "Abre a task &#39;Undo: Dict&#39; com: beta" in html or "Opens the task &#39;Undo: Dict&#39; with: beta" in html
+    assert 'value="" checked' in html  # the default is the whole original acceptance
+
+
+def test_the_form_without_acceptance_has_original_and_other(client, project, run_db, indexer):
+    d, _ = seed(run_db, indexer, project, with_task=False)
+    html = client.get(f"/ui/p/{project}/documents/{d}").text
+    assert 'value="other"' in html and 'value="1"' not in html and 'value="" checked' in html
+
+
+def test_a_rejected_decision_shows_no_reject_form(client, project, run_db, indexer):
+    d, _ = seed(run_db, indexer, project, with_task=False)
+    with_acceptance(run_db, indexer, d, ["alpha"])
+    client.post(f"/ui/p/{project}/documents/{d}/transition", data={"to": "rejected"}, headers=FETCH)
+    assert 'name="option"' not in client.get(f"/ui/p/{project}/documents/{d}").text
