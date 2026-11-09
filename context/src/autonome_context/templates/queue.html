@@ -1,57 +1,57 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
-{% block title %}Queue{% endblock %}
-{% block topbar %}<span class="live" aria-live="polite">Live</span>{% endblock %}
+{% block title %}{{ t('nav.queue') }}{% endblock %}
+{% block topbar %}<span class="live" aria-live="polite">{{ t('c.live') }}</span>{% endblock %}
 {% block main %}
 {% set done_ids = status_of|dictsort|selectattr(1, "equalto", "done")|map(attribute=0)|list %}
-{% macro plan_of(t) %}{% if t.body.plan_id in plans %}plan {{ plans[t.body.plan_id]|ref }}{% endif %}{% endmacro %}
-{% macro more(status) %}{% if totals[status] > columns[status]|length %}<a class="more" href="/ui/p/{{ project }}/documents?type=task&status={{ status }}">{{ totals[status] - columns[status]|length }} more</a>{% endif %}{% endmacro %}
+{% macro plan_of(tk) %}{% if tk.body.plan_id in plans %}{{ t('queue.plan_ref', ref=plans[tk.body.plan_id]|ref) }}{% endif %}{% endmacro %}
+{% macro more(status) %}{% if totals[status] > columns[status]|length %}<a class="more" href="/ui/p/{{ project }}/documents?type=task&status={{ status }}">{{ t('queue.more', n=totals[status] - columns[status]|length) }}</a>{% endif %}{% endmacro %}
 <div class="stack stack--lg" data-refresh="5">
 <header class="page-head" id="queue-head" data-live>
   <div class="page-head__text">
-    <h1>Queue</h1>
+    <h1>{{ t('nav.queue') }}</h1>
     <p class="subtitle">
-      <span>{{ progress.total }} tasks in the set · {{ progress.done }} done · {{ running|length }} running · {{ totals.on_hold }} held{% if totals.blocked %} · {{ totals.blocked }} blocked{% endif %}</span>
-      <span class="num">{{ progress.tokens|tokens }} tokens · {{ progress.cost|money }}</span>
+      <span>{{ t('queue.summary', total=progress.total, done=progress.done, running=running|length, held=totals.on_hold) }}{% if totals.blocked %}{{ t('queue.blocked_n', n=totals.blocked) }}{% endif %}</span>
+      <span class="num">{{ t('c.spend', tokens=progress.tokens|tokens, cost=progress.cost|money) }}</span>
     </p>
-    {% if wave %}<p class="footnote">Running <a href="/ui/p/{{ project }}/documents/{{ wave.id }}">{{ wave|ref }} · {{ wave.body.title }}</a>{% if side.waiting %} · <a class="accent" href="/ui/p/{{ project }}/approvals">{{ side.waiting }} waiting on you</a>{% endif %}</p>
-    {% elif side.waiting %}<p class="footnote"><a class="accent" href="/ui/p/{{ project }}/approvals">{{ side.waiting }} waiting on you</a></p>{% endif %}
+    {% if wave %}<p class="footnote">{{ t('queue.running_wave') }} <a href="/ui/p/{{ project }}/documents/{{ wave.id }}">{{ wave|ref }} · {{ wave.body.title }}</a>{% if side.waiting %} · <a class="accent" href="/ui/p/{{ project }}/approvals">{{ t('queue.waiting_on_you', n=side.waiting) }}</a>{% endif %}</p>
+    {% elif side.waiting %}<p class="footnote"><a class="accent" href="/ui/p/{{ project }}/approvals">{{ t('queue.waiting_on_you', n=side.waiting) }}</a></p>{% endif %}
   </div>
 </header>
 <div id="queue-pause" data-live>{% if side.paused %}{{ ui.pause_banner(project, side.paused) }}{% else %}{{ ui.pause_form(project) }}{% endif %}</div>
 
 <section aria-labelledby="now-h" id="now" data-live>
-  <h2 id="now-h" class="{{ 'is-accent' if running }}">Running now</h2>
+  <h2 id="now-h" class="{{ 'is-accent' if running }}">{{ t('queue.running_now') }}</h2>
   {% if running %}
   <div class="entries">
-    {% for t in running %}
+    {% for tk in running %}
     <div class="entry entry--big">
       <div class="entry__main">
-        <a class="entry__title" href="/ui/p/{{ project }}/documents/{{ t.id }}"><span class="dot" aria-hidden="true"></span>{{ t.body.title }}</a>
-        <span class="entry__meta">{{ t|ref }}{% if t.feature %} · {{ t.feature }}{% endif %}{% if t.body.plan_id in plans %} · {{ plans[t.body.plan_id]|ref }} {{ plans[t.body.plan_id].body.title }}{% endif %} · since {{ t.updated_at|ago }}{% if t.body.runs %} · attempt {{ t.body.runs|length + 1 }}{% endif %}{% if t.body.hold_before_merge %} · ends at the hold_before_merge{% endif %}</span>
-        {% set ev = now_doing.get(t.id) %}{% if ev %}
-        <a class="now__doing" href="/ui/p/{{ project }}/documents/{{ t.id }}#live"><span class="now__role">{{ ev.role }}</span>
+        <a class="entry__title" href="/ui/p/{{ project }}/documents/{{ tk.id }}"><span class="dot" aria-hidden="true"></span>{{ tk.body.title }}</a>
+        <span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %}{% if tk.body.plan_id in plans %} · {{ plans[tk.body.plan_id]|ref }} {{ plans[tk.body.plan_id].body.title }}{% endif %} · {{ t('queue.since', ago=tk.updated_at|ago) }}{% if tk.body.runs %} · {{ t('queue.attempt', n=tk.body.runs|length + 1) }}{% endif %}{% if tk.body.hold_before_merge %} · {{ t('queue.ends_hold') }}{% endif %}</span>
+        {% set ev = now_doing.get(tk.id) %}{% if ev %}
+        <a class="now__doing" href="/ui/p/{{ project }}/documents/{{ tk.id }}#live"><span class="now__role">{{ ev.role }}</span>
           <span class="now__what{{ ' is-error' if ev.kind == 'error' }}">{{ ev.text|truncate(120) }}</span><span class="faint">{{ ev.at|ago }}</span></a>
         {% endif %}
       </div>
-      <a class="entry__side accent" href="/ui/p/{{ project }}/documents/{{ t.id }}#live">View run</a>
+      <a class="entry__side accent" href="/ui/p/{{ project }}/documents/{{ tk.id }}#live">{{ t('c.view_run') }}</a>
     </div>
     {% endfor %}
   </div>
   {% else %}
-  <p class="empty">Nothing is running.</p>
+  <p class="empty">{{ t('queue.nothing_running') }}</p>
   {% endif %}
 </section>
 
 <div class="stack stack--lg" id="board" data-live>
 {% if columns.released %}
 <section aria-labelledby="released-h">
-  <h2 id="released-h">Released, merging next <span class="n">{{ totals.released }}</span></h2>
+  <h2 id="released-h">{{ t('queue.released') }} <span class="n">{{ totals.released }}</span></h2>
   <div class="entries">
-    {% for t in columns.released %}
-    <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ t.id }}">
+    {% for tk in columns.released %}
+    <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ tk.id }}">
       <span class="entry__n">→</span>
-      <span class="entry__main"><span class="entry__title">{{ t.body.title }}</span><span class="entry__meta">{{ t|ref }}{% if t.feature %} · {{ t.feature }}{% endif %}{% if t.body.plan_id in plans %} · {{ plan_of(t) }}{% endif %} · released {{ t.updated_at|ago }}</span></span>
+      <span class="entry__main"><span class="entry__title">{{ tk.body.title }}</span><span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %}{% if tk.body.plan_id in plans %} · {{ plan_of(tk) }}{% endif %} · {{ t('queue.released_at', ago=tk.updated_at|ago) }}</span></span>
       {{ ui.st('released') }}
     </a>
     {% endfor %}
@@ -60,33 +60,33 @@
 {% endif %}
 
 <section aria-labelledby="next-h">
-  <h2 id="next-h">Up next <span class="n">{{ totals.pending }}</span></h2>
+  <h2 id="next-h">{{ t('queue.up_next') }} <span class="n">{{ totals.pending }}</span></h2>
   {% if columns.pending %}
   <div class="entries">
-    {% for t in columns.pending %}
-    {% set deps = t.body.depends_on|reject('in', done_ids)|list if t.body.depends_on else [] %}
-    {% set waits = t.body.after_plans|reject('in', done_ids)|list if t.body.after_plans else [] %}
-    <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ t.id }}">
+    {% for tk in columns.pending %}
+    {% set deps = tk.body.depends_on|reject('in', done_ids)|list if tk.body.depends_on else [] %}
+    {% set waits = tk.body.after_plans|reject('in', done_ids)|list if tk.body.after_plans else [] %}
+    <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ tk.id }}">
       <span class="entry__n">{{ loop.index }}</span>
-      <span class="entry__main"><span class="entry__title">{{ t.body.title }}</span>
-        <span class="entry__meta">{{ t|ref }}{% if t.feature %} · {{ t.feature }}{% endif %}{% if t.body.plan_id in plans %} · {{ plan_of(t) }}{% endif %}{% if deps %} · after {% for d in deps %}{{ d|ref('task') }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}{% if waits %} · waits for {% for p in waits %}{{ p|ref('plan') }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</span></span>
-      <span class="entry__side">{{ 'waiting' if deps or waits else 'queued' }}</span>
+      <span class="entry__main"><span class="entry__title">{{ tk.body.title }}</span>
+        <span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %}{% if tk.body.plan_id in plans %} · {{ plan_of(tk) }}{% endif %}{% if deps %} · {{ t('queue.after') }} {% for d in deps %}{{ d|ref('task') }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}{% if waits %} · {{ t('queue.waits_for') }} {% for p in waits %}{{ p|ref('plan') }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</span></span>
+      <span class="entry__side">{{ t('queue.waiting') if deps or waits else t('queue.queued') }}</span>
     </a>
     {% endfor %}
   </div>
   {{ more('pending') }}
-  {% else %}<p class="empty">Nothing queued.</p>{% endif %}
+  {% else %}<p class="empty">{{ t('queue.nothing_queued') }}</p>{% endif %}
 </section>
 
 {% if columns.on_hold %}
 <section aria-labelledby="held-h">
-  <h2 id="held-h" class="is-warn">Held, needs you <span class="n">{{ totals.on_hold }}</span></h2>
+  <h2 id="held-h" class="is-warn">{{ t('queue.held') }} <span class="n">{{ totals.on_hold }}</span></h2>
   <div class="entries">
-    {% for t in columns.on_hold %}{% set run = (t.body.runs or [none])[-1] %}
-    <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ t.id }}">
+    {% for tk in columns.on_hold %}{% set run = (tk.body.runs or [none])[-1] %}
+    <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ tk.id }}">
       <span class="entry__n">—</span>
-      <span class="entry__main"><span class="entry__title">{{ t.body.title }}</span>
-        <span class="entry__meta">{{ t|ref }}{% if t.feature %} · {{ t.feature }}{% endif %} · gates passed{{ ', review clean' if run and run.review and run.review.verdict == 'pass' }}; needs your eyes on the diff · {{ t.updated_at|ago }}</span></span>
+      <span class="entry__main"><span class="entry__title">{{ tk.body.title }}</span>
+        <span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %} · {{ t('queue.hold_clean') if run and run.review and run.review.verdict == 'pass' else t('queue.hold_plain') }} · {{ tk.updated_at|ago }}</span></span>
       {{ ui.st('hold_before_merge') }}
     </a>
     {% endfor %}
@@ -96,13 +96,13 @@
 
 {% if columns.in_pr %}
 <section aria-labelledby="in-pr-h">
-  <h2 id="in-pr-h">In a pull request <span class="n">{{ totals.in_pr }}</span></h2>
+  <h2 id="in-pr-h">{{ t('queue.in_pr') }} <span class="n">{{ totals.in_pr }}</span></h2>
   <div class="entries">
-    {% for t in columns.in_pr %}{% set pr = t.body.runs|default([])|selectattr('pr_url')|list|last %}
+    {% for tk in columns.in_pr %}{% set pr = tk.body.runs|default([])|selectattr('pr_url')|list|last %}
     <div class="entry" style="--cols: 32px minmax(0, 1fr) auto">
       <span class="entry__n">↗</span>
-      <span class="entry__main"><a class="entry__title" href="/ui/p/{{ project }}/documents/{{ t.id }}">{{ t.body.title }}</a>
-        <span class="entry__meta">{{ t|ref }}{% if t.feature %} · {{ t.feature }}{% endif %}{% if pr %} · {{ 'GitHub merges when CI passes' if pr.pr_mode == 'auto' else 'waiting on you to merge' }} · <a class="accent" href="{{ pr.pr_url }}" target="_blank" rel="noopener noreferrer">Pull request</a>{% endif %} · {{ t.updated_at|ago }}</span></span>
+      <span class="entry__main"><a class="entry__title" href="/ui/p/{{ project }}/documents/{{ tk.id }}">{{ tk.body.title }}</a>
+        <span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %}{% if pr %} · {{ t('queue.pr_auto') if pr.pr_mode == 'auto' else t('queue.pr_manual') }} · <a class="accent" href="{{ pr.pr_url }}" target="_blank" rel="noopener noreferrer">{{ t('queue.pull_request') }}</a>{% endif %} · {{ tk.updated_at|ago }}</span></span>
       {{ ui.st('in_pr') }}
     </div>
     {% endfor %}
@@ -112,13 +112,13 @@
 
 {% if columns.paused %}
 <section aria-labelledby="paused-h">
-  <h2 id="paused-h" class="is-warn">Paused <span class="n">{{ totals.paused }}</span></h2>
+  <h2 id="paused-h" class="is-warn">{{ t('status.paused') }} <span class="n">{{ totals.paused }}</span></h2>
   <div class="entries">
-    {% for t in columns.paused %}{% set run = (t.body.runs or [none])[-1] %}
-    <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ t.id }}">
+    {% for tk in columns.paused %}{% set run = (tk.body.runs or [none])[-1] %}
+    <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ tk.id }}">
       <span class="entry__n">—</span>
-      <span class="entry__main"><span class="entry__title">{{ t.body.title }}</span>
-        <span class="entry__meta">{{ t|ref }}{% if t.feature %} · {{ t.feature }}{% endif %} · session and worktree kept · {{ t.updated_at|ago }}</span></span>
+      <span class="entry__main"><span class="entry__title">{{ tk.body.title }}</span>
+        <span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %} · {{ t('queue.kept') }} · {{ tk.updated_at|ago }}</span></span>
       {{ ui.st('paused') }}
     </a>
     {% endfor %}
@@ -128,14 +128,14 @@
 
 {% if columns.blocked %}
 <section aria-labelledby="blocked-h">
-  <h2 id="blocked-h" class="is-stop">Blocked <span class="n">{{ totals.blocked }}</span></h2>
+  <h2 id="blocked-h" class="is-stop">{{ t('status.blocked') }} <span class="n">{{ totals.blocked }}</span></h2>
   <div class="entries">
-    {% for t in columns.blocked %}{% set run = (t.body.runs or [none])[-1] %}
-    <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ t.id }}">
+    {% for tk in columns.blocked %}{% set run = (tk.body.runs or [none])[-1] %}
+    <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ tk.id }}">
       <span class="entry__n">—</span>
-      <span class="entry__main"><span class="entry__title">{{ t.body.title }}</span>
-        <span class="entry__meta">{{ t|ref }}{% if t.feature %} · {{ t.feature }}{% endif %}{% if run and run.reason %} · {{ run.reason|truncate(140) }}{% endif %}{% if t.body.runs %} · {{ t.body.runs|length }} run{{ 's' if t.body.runs|length > 1 }}{% endif %}</span></span>
-      {{ ui.st('blocked', text=(run.reason or run.outcome or 'blocked').split(':')[0]|truncate(24, true, '') if run else 'blocked') }}
+      <span class="entry__main"><span class="entry__title">{{ tk.body.title }}</span>
+        <span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %}{% if run and run.reason %} · {{ run.reason|truncate(140) }}{% endif %}{% if tk.body.runs %} · {{ t('queue.run_other', n=tk.body.runs|length) if tk.body.runs|length > 1 else t('queue.run_one', n=tk.body.runs|length) }}{% endif %}</span></span>
+      {{ ui.st('blocked', text=(run.reason or run.outcome or t('status.blocked')).split(':')[0]|truncate(24, true, '') if run else t('status.blocked')) }}
     </a>
     {% endfor %}
   </div>
@@ -143,22 +143,22 @@
 {% endif %}
 
 <section aria-labelledby="done-h">
-  <h2 id="done-h">Merged <span class="n">{{ totals.done }}</span></h2>
+  <h2 id="done-h">{{ t('queue.merged') }} <span class="n">{{ totals.done }}</span></h2>
   {% if columns.done %}
   <div class="entries">
-    {% for t in columns.done %}{% set run = (t.body.runs or [none])[-1] %}
-    <a class="entry entry--dense entry--quiet" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ t.id }}">
+    {% for tk in columns.done %}{% set run = (tk.body.runs or [none])[-1] %}
+    <a class="entry entry--dense entry--quiet" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ tk.id }}">
       <span class="entry__n" style="color: var(--ok)">✓</span>
-      <span class="entry__title">{{ t.body.title }} <span class="faint">· {{ t|ref }}{% if t.feature %} · {{ t.feature }}{% endif %}{% if run and run.satisfied_by %} · Already satisfied by <span class="mono">{{ run.satisfied_by }}</span>{% elif run %} · {{ (run.tokens or 0)|tokens }} · {{ run.cost_usd|money }}{% endif %}</span></span>
-      <span class="entry__side">{{ t.updated_at|ago }}</span>
+      <span class="entry__title">{{ tk.body.title }} <span class="faint">· {{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %}{% if run and run.satisfied_by %} · {{ t('queue.satisfied') }} <span class="mono">{{ run.satisfied_by }}</span>{% elif run %} · {{ (run.tokens or 0)|tokens }} · {{ run.cost_usd|money }}{% endif %}</span></span>
+      <span class="entry__side">{{ tk.updated_at|ago }}</span>
     </a>
     {% endfor %}
   </div>
   {{ more('done') }}
-  {% else %}<p class="empty">Nothing merged yet.</p>{% endif %}
+  {% else %}<p class="empty">{{ t('queue.nothing_merged') }}</p>{% endif %}
 </section>
 </div>
 
-<p class="footnote">{{ plans|length }} plans in this project. Start the runner with <span class="mono">autonome run --project {{ project }}</span></p>
+<p class="footnote">{{ t('queue.footnote', n=plans|length) }} <span class="mono">autonome run --project {{ project }}</span></p>
 </div>
 {% endblock %}

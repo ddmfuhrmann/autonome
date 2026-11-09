@@ -241,10 +241,8 @@ templates.env.filters["label"] = pass_context(lambda ctx, status: label(status, 
 
 # --- what is waiting on the human ----------------------------------------------------------------
 
-QUEUE_KINDS = {
-    "plans": "Waves & plans", "held": "Held by preflight", "smoke_test": "Smoke test", "hold_before_merge": "Hold before merge",
-    "in_pr": "Pull requests", "paused": "Paused tasks", "blocked": "Blocked tasks", "after_merge": "Review after merge", "decision": "Decisions", "convention": "Conventions",
-}
+QUEUE_KINDS = ("plans", "held", "smoke_test", "hold_before_merge", "in_pr", "paused", "blocked", "after_merge", "decision",
+               "convention")
 
 
 # What holds up the queue. Decisions and conventions are reviewed when the human likes.
@@ -276,7 +274,7 @@ def _escalated(d: dict) -> bool:
     return bool(d["body"].get("triage_conflict") or d["body"].get("triage_exhausted"))
 
 
-def revision_triage_line(triage: dict | None) -> str:
+def revision_triage_line(triage: dict | None, lang: str = i18n.DEFAULT) -> str:
     """The classifier's verdict on a held revision, with the flag that weighed most: `triage: hold (flag 0.93)`."""
     if not triage:
         return ""
@@ -286,24 +284,25 @@ def revision_triage_line(triage: dict | None) -> str:
         except ValueError:
             return -1.0
     top = max((triage.get("answers") or {}).items(), key=score, default=None)
-    return f"triage: {triage['verdict']}" + (f" ({top[0]} {top[1]})" if top else "")
+    return i18n.t("pf.triage_line", lang, verdict=triage["verdict"]) + (f" ({top[0]} {top[1]})" if top else "")
 
 
-templates.env.filters["revision_triage"] = revision_triage_line
+templates.env.filters["revision_triage"] = pass_context(lambda ctx, triage: revision_triage_line(triage, ctx.get("lang", i18n.DEFAULT)))
 
 
-def preflight_outcome(preflight: dict | None) -> str | None:
+def preflight_outcome(preflight: dict | None, lang: str = i18n.DEFAULT) -> str | None:
     """Who settled a preflight revision. Only the runner accepts without the human, and only on the triage's `accept`."""
     verdict = (preflight or {}).get("verdict")
     if verdict == "revised":
         if ((preflight or {}).get("triage") or {}).get("verdict") == "accept":
-            return "Accepted by the triage"
-        return "Decided by you: revision accepted"
+            return i18n.t("pf.accepted_by_triage", lang)
+        return i18n.t("pf.you_accepted", lang)
     # a held plan still stores the preflight's own verdict, `revise`
-    return {"kept": "Decided by you: original kept", "held": "Waiting on you", "revise": "Waiting on you"}.get(verdict)
+    key = {"kept": "pf.you_kept", "held": "pf.waiting", "revise": "pf.waiting"}.get(verdict)
+    return i18n.t(key, lang) if key else None
 
 
-templates.env.filters["preflight_outcome"] = preflight_outcome
+templates.env.filters["preflight_outcome"] = pass_context(lambda ctx, pf: preflight_outcome(pf, ctx.get("lang", i18n.DEFAULT)))
 
 
 def _triage_enabled(cfg: GateConfig | None) -> bool:
@@ -447,7 +446,10 @@ templates.env.globals["asset_v"] = _asset_version()
 @pass_context
 def _t(ctx, key: str, **kw) -> str:
     """The catalog text in the page's language (`lang`, set by render; en when the page has none)."""
-    return i18n.t(key, ctx.get("lang", i18n.DEFAULT), **kw)
+    lang = ctx.get("lang", i18n.DEFAULT)
+    if any(hasattr(v, "__html__") for v in kw.values()):  # a <time> tag in a text: keep it, escape the rest
+        return Markup(markupsafe.escape(i18n.text(key, lang))).format(**kw)
+    return i18n.t(key, lang, **kw)
 
 
 templates.env.globals["t"] = _t
@@ -1360,7 +1362,7 @@ async def approvals_page(request: Request) -> Response:
                 item["tasks"] = await _tasks_of(conn, doc["id"])
     oldest = min(items, key=lambda i: i["doc"]["created_at"]) if items else None
     return await render(request, "approvals.html", items=shown, review=review, total=len(items), counts=counts,
-                        kind=kind, kinds=QUEUE_KINDS, oldest=oldest)
+                        kind=kind, kinds={k: i18n.t(f"queue_kind.{k}", lang) for k in QUEUE_KINDS}, oldest=oldest)
 
 
 async def after_merge(request: Request) -> Response:

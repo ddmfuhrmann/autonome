@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Projects{% endblock %}
+{% block title %}{{ t('home.title') }}{% endblock %}
 {% block main %}
 <div class="stack stack--lg" data-refresh="10">
 <header class="page-head">
   <div class="page-head__text">
     <a class="brand" href="/ui">autonome</a>
-    <h1>Projects</h1>
-    <p class="subtitle">A project appears here when its first handoff or plan arrives.</p>
+    <h1>{{ t('home.title') }}</h1>
+    <p class="subtitle">{{ t('home.subtitle') }}</p>
   </div>
 </header>
 {% if projects %}
@@ -15,16 +15,16 @@
   <a class="entry" href="/ui/p/{{ p.slug }}">
     <span class="entry__main">
       <span class="entry__title">{{ p.slug }}</span>
-      <span class="entry__meta">{{ p.handoffs }} handoff{{ 's' if p.handoffs != 1 }}
-        {%- if p.running %} · <span class="accent">{{ p.running }} running</span>{% endif %}
-        {%- if p.waiting %} · {{ p.waiting }} waiting for you{% endif %}
-        {%- if not p.running and not p.waiting %} · idle{% endif %}</span>
+      <span class="entry__meta">{{ t('side.handoffs', n=p.handoffs) if p.handoffs == 1 else t('side.handoffs_plural', n=p.handoffs) }}
+        {%- if p.running %} · <span class="accent">{{ t('home.running', n=p.running) }}</span>{% endif %}
+        {%- if p.waiting %} · {{ t('home.waiting', n=p.waiting) }}{% endif %}
+        {%- if not p.running and not p.waiting %} · {{ t('home.idle') }}{% endif %}</span>
     </span>
     <span class="entry__side">{{ p.last_activity|ago }}</span>
   </a>
   {% endfor %}
 </div>
-{% else %}<p class="empty" id="projects" data-live>No project yet.</p>{% endif %}
-<p class="footnote">Add the plugin to a repo and run <span class="mono">/autonome:compose</span> or finish a session to register it.</p>
+{% else %}<p class="empty" id="projects" data-live>{{ t('home.none') }}</p>{% endif %}
+<p class="footnote">{{ t('home.footnote_a') }} <span class="mono">/autonome:compose</span> {{ t('home.footnote_b') }}</p>
 </div>
 {% endblock %}

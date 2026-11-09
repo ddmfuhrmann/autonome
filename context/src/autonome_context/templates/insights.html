@@ -1,91 +1,91 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
-{% block title %}Insights{% endblock %}
+{% block title %}{{ t('nav.insights') }}{% endblock %}
 {% block main %}
 {% macro secs(ms) %}{{ '%.1f s'|format(ms / 1000) if ms >= 1000 else (ms|round|int) ~ ' ms' }}{% endmacro %}
 <div class="stack stack--lg" data-refresh="10">
 <div class="stack stack--lg" id="insights-live" data-live>
 <header class="page-head">
-  <div class="page-head__text"><h1>Insights</h1>
-    <p class="subtitle">How the process is going, from {{ i.handoffs }} handoffs and every recorded gate run. <span class="mono" style="font-size: 15px">/autonome:retro</span> reads the same data to propose gates and conventions.</p></div>
+  <div class="page-head__text"><h1>{{ t('nav.insights') }}</h1>
+    <p class="subtitle">{{ t('ins.sub_a', n=i.handoffs) }} <span class="mono" style="font-size: 15px">/autonome:retro</span> {{ t('ins.sub_b') }}</p></div>
 </header>
 <div class="stats">
-  <div class="stat"><span class="stat__value">{{ i.task_outcomes.get('done', 0) }}</span><span class="stat__label">tasks done</span>
-    <span class="stat__delta">{{ i.task_outcomes.values()|sum }} in all{% for s, n in i.task_outcomes.items() if s not in ('done', 'blocked') %} · {{ n }} {{ s }}{% endfor %}</span></div>
-  <div class="stat"><span class="stat__value">{{ i.task_outcomes.get('blocked', 0) }}</span><span class="stat__label">blocked</span></div>
-  <div class="stat"><span class="stat__value">{{ '%.1f'|format(i.retries_per_task.avg) }}</span><span class="stat__label">retries per task, max {{ i.retries_per_task.max }}</span><span class="stat__delta">over {{ i.retries_per_task.tasks }} tasks</span></div>
-  <div class="stat"><span class="stat__value">{{ gate_failures }}</span><span class="stat__label">gate failures</span></div>
-  <div class="stat"><span class="stat__value">{{ '%.2f'|format(avg_adherence) if avg_adherence is not none else '—' }}</span><span class="stat__label">adherence overall</span><span class="stat__delta">plan vs handoff</span></div>
+  <div class="stat"><span class="stat__value">{{ i.task_outcomes.get('done', 0) }}</span><span class="stat__label">{{ t('ins.tasks_done') }}</span>
+    <span class="stat__delta">{{ t('ins.in_all', n=i.task_outcomes.values()|sum) }}{% for s, n in i.task_outcomes.items() if s not in ('done', 'blocked') %} · {{ n }} {{ s|label|lower }}{% endfor %}</span></div>
+  <div class="stat"><span class="stat__value">{{ i.task_outcomes.get('blocked', 0) }}</span><span class="stat__label">{{ t('ins.blocked') }}</span></div>
+  <div class="stat"><span class="stat__value">{{ '%.1f'|format(i.retries_per_task.avg) }}</span><span class="stat__label">{{ t('ins.retries_per_task', max=i.retries_per_task.max) }}</span><span class="stat__delta">{{ t('ins.over_tasks', n=i.retries_per_task.tasks) }}</span></div>
+  <div class="stat"><span class="stat__value">{{ gate_failures }}</span><span class="stat__label">{{ t('ins.gate_failures') }}</span></div>
+  <div class="stat"><span class="stat__value">{{ '%.2f'|format(avg_adherence) if avg_adherence is not none else '—' }}</span><span class="stat__label">{{ t('ins.adherence_overall') }}</span><span class="stat__delta">{{ t('ins.plan_vs_handoff') }}</span></div>
 </div>
 
 <section>
-  <h2>Friction that repeats <span class="n">from handoffs</span></h2>
+  <h2>{{ t('ins.friction') }} <span class="n">{{ t('ins.from_handoffs') }}</span></h2>
   <div class="entries">
     {% for c in i.friction_clusters %}
     <div class="entry" style="--cols: minmax(0, 1fr)">
       <div class="entry__main">
         <p class="prose prose--sm" style="font-size: 15px; color: var(--fg)">{{ c.example }}</p>
-        <span class="entry__meta">{{ c.size }} mention{{ 's' if c.size != 1 }}{% if c.features %} · {{ c.features|join(', ') }}{% endif %} ·
+        <span class="entry__meta">{{ t('ins.mention_one', n=c.size) if c.size == 1 else t('ins.mention_other', n=c.size) }}{% if c.features %} · {{ c.features|join(', ') }}{% endif %} ·
           {% for h in c.handoffs %}<a class="mono" href="/ui/p/{{ project }}/documents/{{ h }}">{{ h|ref('handoff') }}</a> {% endfor %}</span>
       </div>
     </div>
-    {% else %}<p class="empty">No friction seen in more than one handoff yet.</p>{% endfor %}
+    {% else %}<p class="empty">{{ t('ins.no_friction') }}</p>{% endfor %}
   </div>
 </section>
 
 <section>
-  <h2 class="{{ 'is-stop' if i.repeated_failures }}">Failures that repeat across sessions</h2>
+  <h2 class="{{ 'is-stop' if i.repeated_failures }}">{{ t('ins.repeated_failures') }}</h2>
   <div class="entries">
     {% for r in i.repeated_failures %}
     <div class="entry" style="--cols: minmax(0, 1fr)">
       <div class="entry__main" style="gap: 10px">
-        <span class="entry__meta"><span class="tag tag--gate">{{ r.gate }}</span> · {{ r.times }} times in {{ r.sessions }} sessions</span>
+        <span class="entry__meta"><span class="tag tag--gate">{{ r.gate }}</span> · {{ t('ins.times_in', times=r.times, sessions=r.sessions) }}</span>
         <pre class="log">{{ r.last_output }}</pre>
       </div>
     </div>
-    {% else %}<p class="empty">None.</p>{% endfor %}
+    {% else %}<p class="empty">{{ t('c.none') }}</p>{% endfor %}
   </div>
 </section>
 
 <div class="grid grid--2" style="gap: 48px 56px">
   <section>
-    <h2>Gates</h2>
+    <h2>{{ t('c.gates') }}</h2>
     <div class="entries entries--num">
-      <div class="entry entry--head" style="--cols: minmax(0, 1fr) 56px 56px 70px"><span></span><span class="r">runs</span><span class="r">failed</span><span class="r">avg</span></div>
+      <div class="entry entry--head" style="--cols: minmax(0, 1fr) 56px 56px 70px"><span></span><span class="r">{{ t('ins.col_runs') }}</span><span class="r">{{ t('ins.col_failed') }}</span><span class="r">{{ t('ins.col_avg') }}</span></div>
       {% for g in i.gates %}
       <div class="entry entry--dense" style="--cols: minmax(0, 1fr) 56px 56px 70px"><span class="mono">{{ g.gate }}</span><span class="r">{{ g.runs }}</span><span class="r{{ ' st--failed' if g.failures }}">{{ g.failures }}</span><span class="r muted">{{ secs(g.avg_ms or 0) }}</span></div>
-      {% else %}<p class="empty">No gate runs.</p>{% endfor %}
+      {% else %}<p class="empty">{{ t('ins.no_gate_runs') }}</p>{% endfor %}
     </div>
   </section>
 
   <section>
-    <h2>Adherence, lowest first</h2>
+    <h2>{{ t('ins.adherence') }}</h2>
     <div class="entries entries--num">
-      <div class="entry entry--head" style="--cols: minmax(0, 1fr) 80px 110px 32px"><span></span><span>layer</span><span>avg</span><span class="r">n</span></div>
+      <div class="entry entry--head" style="--cols: minmax(0, 1fr) 80px 110px 32px"><span></span><span>{{ t('ins.col_layer') }}</span><span>{{ t('ins.col_avg') }}</span><span class="r">n</span></div>
       {% for a in i.adherence|sort(attribute='avg') %}{% set cls = 'ok' if a.avg >= 0.8 else ('warn' if a.avg >= 0.6 else 'bad') %}
       <div class="entry entry--dense" style="--cols: minmax(0, 1fr) 80px 110px 32px"><span class="trunc">{{ a.feature }}</span><span class="muted trunc">{{ a.layer }}</span>
         <span class="bar"><span class="bar__track"><span class="bar__fill bar__fill--{{ cls }}" style="width: {{ (a.avg * 100)|round }}%"></span></span><span class="bar__value">{{ '%.2f'|format(a.avg) }}</span></span><span class="r muted">{{ a.n }}</span></div>
-      {% else %}<p class="empty">No scored handoffs.</p>{% endfor %}
+      {% else %}<p class="empty">{{ t('ins.no_scored') }}</p>{% endfor %}
     </div>
   </section>
 
   <section>
-    <h2>Plan items by outcome</h2>
+    <h2>{{ t('ins.plan_items') }}</h2>
     <div class="entries entries--num">
-      <div class="entry entry--head" style="--cols: minmax(0, 1fr) repeat(4, 56px)"><span></span><span class="r">done</span><span class="r">partial</span><span class="r">changed</span><span class="r">skipped</span></div>
+      <div class="entry entry--head" style="--cols: minmax(0, 1fr) repeat(4, 56px)"><span></span><span class="r">{{ t('ins.col_done') }}</span><span class="r">{{ t('ins.col_partial') }}</span><span class="r">{{ t('ins.col_changed') }}</span><span class="r">{{ t('ins.col_skipped') }}</span></div>
       {% for f, c in i.plan_items.items() %}
       <div class="entry entry--dense" style="--cols: minmax(0, 1fr) repeat(4, 56px)"><span class="trunc">{{ f }}</span>{% for s in ['done','partial','changed','skipped'] %}<span class="r{{ ' muted' if not c.get(s) }}">{{ c.get(s, 0) }}</span>{% endfor %}</div>
-      {% else %}<p class="empty">No plan items recorded.</p>{% endfor %}
+      {% else %}<p class="empty">{{ t('ins.no_plan_items') }}</p>{% endfor %}
     </div>
   </section>
 
   <section>
-    <h2>Blocked</h2>
+    <h2>{{ t('status.blocked') }}</h2>
     <div class="entries">
       {% for b in i.blocked %}
       <a class="entry entry--dense" style="--cols: minmax(0, 1fr)" href="/ui/p/{{ project }}/documents/{{ b.task_id }}">
         <span class="entry__main"><span class="entry__title">{{ b.task_id|ref('task') }} {{ b.title }}</span><span class="entry__meta">{{ b.reason|truncate(200) }}</span></span></a>
-      {% else %}<p class="empty">Nothing blocked.</p>{% endfor %}
+      {% else %}<p class="empty">{{ t('ins.nothing_blocked') }}</p>{% endfor %}
     </div>
   </section>
 </div>

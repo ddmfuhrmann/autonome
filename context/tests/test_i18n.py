@@ -154,3 +154,111 @@ def test_the_settings_texts_of_a_pt_br_project_are_in_portuguese(client, project
     assert "Válido. Nada foi salvo." in page.text and "Valid. Nothing" not in page.text
     page = client.post(f"/ui/p/{project}/settings", data={"action": "validate", "yaml": "a: [\n"})
     assert "YAML inválido" in page.text
+
+
+def _follow_up_data(run_db, indexer, project):
+    """One of each thing the follow-up pages show: a wave and its plan, tasks held, blocked, merged with a
+    review, a proposed decision and convention, a living doc."""
+    from autonome_context import plans, rules
+    from autonome_context.plans import PlanBody, TaskSpec, WaveBody, WaveFeature
+    from conftest import add_feature
+
+    async def go(conn):
+        await add_feature(conn, project, "wallet")
+        plan = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
+            title="Wallet", goal="g", tasks=[TaskSpec(title=n, spec="s", acceptance=["a"]) for n in ("One", "Two", "Three")]))
+        wave = await plans.draft_wave(conn, indexer, project, WaveBody(
+            title="MVP", goal="g", features=[WaveFeature(plan_id=plan)]))
+        one, two, three = (await plans.approve_wave(conn, indexer, wave))[plan]
+        run = {"outcome": "merged", "tokens": 10, "cost_usd": 0.1, "merged_sha": "a3f9c1e0d4b5", "diff": "",
+               "review": {"verdict": "pass", "findings": [{"severity": "low", "issue": "x"}]}}
+        for task, to, extra in [(one, "done", run), (two, "on_hold", {"outcome": "on_hold", "review": run["review"]}),
+                                (three, "blocked", {"outcome": "blocked", "reason": "stuck"})]:
+            await rules.transition(conn, task, "running", "runner")
+            await rules.transition(conn, task, to, "runner")
+            doc = await store.get_document(conn, task)
+            await store.add_version(conn, None, task, {**doc["body"], "runs": [extra]})
+        async with conn.transaction():
+            await store.create_document(conn, indexer, project=project, type="decision", status="proposed", feature="wallet",
+                                        body={"title": "Dict", "rationale": "faster", "triage": {"verdict": "reject"}})
+            await store.create_document(conn, indexer, project=project, type="convention", status="proposed",
+                                        body={"title": "Rule", "rule": "do it", "layers": []})
+            await store.save_feature_doc(conn, indexer, project, "wallet", {
+                "product": {"problem": "p"}, "technical": {"how_it_works": "h", "development": "d"}})
+        await conn.commit()
+        return {"wave": wave, "plan": plan, "tasks": [one, two, three]}
+    return run_db(go)
+
+
+FOLLOW_UP_PAGES = ["/ui", "queue", "approvals", "approvals?kind=after_merge", "waves", "triage", "insights", "features/wallet"]
+
+
+# a heading of each page in the page's own language, and the same one in the other
+PAGE_HEADINGS = {
+    "queue": ("Running now", "Rodando agora"),
+    "approvals": ("Blocked tasks", "Tasks bloqueadas"), "waves": ("Backlog", "Backlog"),
+    "triage": ("Preflight revisions", "Revisões de preflight"), "insights": ("Friction that repeats", "Atrito que se repete"),
+    "features/wallet": ("Technical", "Técnico"),
+}
+
+
+@pytest.mark.parametrize("language, other", [("en", "pt-BR"), ("pt-BR", "en")])
+def test_the_follow_up_pages_render_in_one_language_only(client, project, run_db, indexer, language, other, monkeypatch):
+    real = store.list_projects
+
+    async def mine(conn):  # the shared test database keeps every project of every run: list only this one
+        return [p for p in await real(conn) if p == project]
+    monkeypatch.setattr(store, "list_projects", mine)
+    ids = _follow_up_data(run_db, indexer, project)
+    _save_config(run_db, indexer, project, f"language: {language}\n")
+    col = {"en": 0, "pt-BR": 1}
+    for page, headings in PAGE_HEADINGS.items():
+        if page == "waves":
+            continue  # no backlog in this data; the table head below says it
+        path = f"/ui/p/{project}/{page}" if not page.startswith("/") else page
+        html = client.get(path).text
+        assert headings[col[language]] in html, (language, page)
+        if headings[0] != headings[1]:
+            assert f">{headings[col[other]]}<" not in html and f"{headings[col[other]]} " not in html.split("<main", 1)[-1], (language, page)
+    waves = client.get(f"/ui/p/{project}/waves").text
+    assert (">Composed<" if language == "en" else ">Montada<") in waves
+    english = ("Acceptance criteria", "Out of scope", "Depends on", "Tasks done", "Order of play", "Objective")
+    for doc in (ids["wave"], ids["plan"], *ids["tasks"]):
+        html = client.get(f"/ui/p/{project}/documents/{doc}").text
+        for text in english:
+            assert (f">{text}<" in html) <= (language == "en"), (language, doc, text)
+
+
+def test_the_after_merge_item_of_a_pt_br_project_has_portuguese_buttons(client, project, run_db, indexer):
+    from autonome_context import plans
+    from autonome_context.plans import PlanBody, TaskSpec
+    from conftest import add_feature
+
+    async def go(conn):
+        await add_feature(conn, project, "wallet")
+        async with conn.transaction():
+            await store.save_singleton(conn, indexer, project, "gate_config", {
+                "yaml": "language: pt-BR\nreview_after_merge: {features: [wallet*]}\n"})
+        plan_id = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
+            title="Wallet", goal="g", tasks=[TaskSpec(title="Debit", spec="debit the wallet")]))
+        [task] = await plans.approve(conn, indexer, plan_id)
+        await conn.commit()
+        return task
+    task = run_db(go)
+    client.post(f"/api/tasks/{task}/transition", json={"to": "running"})
+    r = client.post(f"/api/tasks/{task}/transition", json={"to": "done", "run": {"outcome": "merged", "merged_sha": "a3f9c1e0d4b5"}})
+    assert r.status_code == 200
+    page = client.get(f"/ui/p/{project}/approvals?kind=after_merge").text
+    assert f'id="q{task}"' in page  # the item is there, so the checks below are not on an empty page
+    assert "Está certo" in page and "Precisa de correção" in page and "Enfileirar a correção" in page
+    for english in ("Looks right", "Needs a fix", "Queue the fix", "Left open at merge", "Review plans"):
+        assert english not in page, english
+
+
+def test_the_approvals_of_a_pt_br_project_have_no_english_labels(client, project, run_db, indexer):
+    _follow_up_data(run_db, indexer, project)
+    _save_config(run_db, indexer, project, "language: pt-BR\n")
+    page = client.get(f"/ui/p/{project}/approvals").text
+    assert "esperando por você" in page and "Tasks bloqueadas" in page
+    for english in ("Waiting on you", "Looks right", "waiting on you", "Plans to approve", "Held before merge", "Blocked tasks", "Nothing waiting"):
+        assert english not in page, english

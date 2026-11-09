@@ -1,30 +1,30 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
-{% block title %}Verdicts{% endblock %}
+{% block title %}{{ t('nav.verdicts') }}{% endblock %}
 {% block main %}
 <div class="stack stack--lg" data-refresh="10">
 <div class="stack stack--lg" id="triage-live" data-live>
 <div class="page-head">
-  <div class="page-head__text"><h1>Verdicts</h1><p class="page-head__meta">Deviations and preflight revisions judged by the classifier, newest first.{% if not on %} Triage is off for this project: deviations wait in Approvals.{% endif %}</p></div>
+  <div class="page-head__text"><h1>{{ t('nav.verdicts') }}</h1><p class="page-head__meta">{{ t('triage.subtitle') }}{% if not on %}{{ t('triage.off') }}{% endif %}</p></div>
 </div>
 <section class="card">
   <div class="card__body card__body--flush" style="overflow-x: auto">
-    <table class="table"><thead><tr><th>Decision</th><th>Feature</th><th>Verdict</th><th>Backend</th><th>Answers</th><th class="num">Round</th><th>Undo</th></tr></thead>
+    <table class="table"><thead><tr><th>{{ t('col.decision') }}</th><th>{{ t('col.feature') }}</th><th>{{ t('col.verdict') }}</th><th>{{ t('col.backend') }}</th><th>{{ t('col.answers') }}</th><th class="num">{{ t('col.round') }}</th><th>{{ t('col.undo') }}</th></tr></thead>
     <tbody>{% for r in rows %}<tr>
       <td class="wrap"><a href="/ui/p/{{ project }}/documents/{{ r.doc.id }}"><span class="mono">{{ r.doc|ref }}</span> {{ r.doc.body.title }}</a></td>
       <td>{% if r.doc.feature %}<span class="tag tag--feature">{{ r.doc.feature }}</span>{% endif %}</td>
-      <td>{{ r.triage.verdict }}{% if r.exhausted %} <span class="tag">exhausted</span>{% endif %}{% if r.conflict %} <span class="tag">rule conflict</span>{% endif %}</td>
+      <td>{{ r.triage.verdict }}{% if r.exhausted %} <span class="tag">{{ t('triage.exhausted') }}</span>{% endif %}{% if r.conflict %} <span class="tag">{{ t('triage.conflict') }}</span>{% endif %}</td>
       <td class="mono">{{ r.triage.backend }}</td>
       <td class="mono">{% for q, a in (r.triage.answers or {}).items() %}{{ q }}: {{ a }}{{ ', ' if not loop.last }}{% endfor %}</td>
       <td class="num">{{ r.triage.round }}</td>
       <td>{% if r.undo %}<a class="mono" href="/ui/p/{{ project }}/documents/{{ r.undo.id }}">{{ r.undo|ref }}</a>{% endif %}</td>
-    </tr>{% else %}<tr><td colspan="7" class="empty">No deviation judged yet.</td></tr>{% endfor %}</tbody></table>
+    </tr>{% else %}<tr><td colspan="7" class="empty">{{ t('triage.none') }}</td></tr>{% endfor %}</tbody></table>
   </div>
 </section>
 <section class="card">
-  <div class="card__head"><h2 class="card__title">Preflight revisions</h2></div>
+  <div class="card__head"><h2 class="card__title">{{ t('triage.revisions') }}</h2></div>
   <div class="card__body card__body--flush" style="overflow-x: auto">
-    <table class="table"><thead><tr><th>Plan</th><th>Feature</th><th>Verdict</th><th>Model</th><th>Answers</th><th>Outcome</th><th>When</th></tr></thead>
+    <table class="table"><thead><tr><th>{{ t('col.plan') }}</th><th>{{ t('col.feature') }}</th><th>{{ t('col.verdict') }}</th><th>{{ t('col.model') }}</th><th>{{ t('col.answers') }}</th><th>{{ t('col.outcome') }}</th><th>{{ t('col.when') }}</th></tr></thead>
     <tbody>{% for p in revisions %}{% set pf = p.body.preflight %}<tr>
       <td class="wrap"><a href="/ui/p/{{ project }}/documents/{{ p.id }}"><span class="mono">{{ p|ref }}</span> {{ p.body.title }}</a></td>
       <td>{% if p.feature %}<span class="tag tag--feature">{{ p.feature }}</span>{% endif %}</td>
@@ -33,12 +33,12 @@
       <td class="mono">{% for q, a in (pf.triage.answers or {}).items() %}{{ q }}: {{ a }}{{ ', ' if not loop.last }}{% endfor %}</td>
       <td>{{ pf|preflight_outcome }}</td>
       <td>{% if pf.triage.at %}{{ pf.triage.at|when }}{% endif %}</td>
-    </tr>{% else %}<tr><td colspan="7" class="empty">No preflight revision judged yet.</td></tr>{% endfor %}</tbody></table>
+    </tr>{% else %}<tr><td colspan="7" class="empty">{{ t('triage.no_revisions') }}</td></tr>{% endfor %}</tbody></table>
   </div>
 </section>
 {% if waiting %}
 <section class="card">
-  <div class="card__head"><h2 class="card__title">Not judged yet</h2><span class="push muted" style="font-size: 12px">the runner judges them on its next run; open one to decide by hand</span></div>
+  <div class="card__head"><h2 class="card__title">{{ t('triage.not_judged') }}</h2><span class="push muted" style="font-size: 12px">{{ t('triage.not_judged_note') }}</span></div>
   <div class="card__body card__body--flush">
     <table class="table"><tbody>{% for d in waiting %}<tr>
       <td class="wrap"><a href="/ui/p/{{ project }}/documents/{{ d.id }}"><span class="mono">{{ d|ref }}</span> {{ d.body.title }}</a></td>

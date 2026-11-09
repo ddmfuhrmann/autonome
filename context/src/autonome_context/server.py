@@ -297,7 +297,7 @@ async def _detail(conn, kind: str, doc: dict, lang: str = i18n.DEFAULT) -> str:
             T("mcp.preflight_notes", text=_cut(r.get("notes"))),
             T("mcp.revision", titles="; ".join(t.get("title", "") for t in revised.get("tasks", [])))
             if revised else T("mcp.no_revision"),
-            web.revision_triage_line(r.get("triage"))]))
+            web.revision_triage_line(r.get("triage"), lang)]))
     if kind == "smoke_test":
         runs = [r for r in b.get("smoke_tests", []) if r.get("report")]
         return T("mcp.smoke", text=_cut(runs[-1]["report"])) if runs else T("mcp.no_smoke")

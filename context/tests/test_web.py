@@ -436,7 +436,7 @@ def test_a_pending_task_page_refreshes_with_an_empty_live_section(client, projec
     task = _task_in(run_db, indexer, project)
     page = client.get(f"/ui/p/{project}/documents/{task}").text
     assert 'data-refresh="3"' in page and 'class="live"' in page
-    assert 'id="live"' in page and "Waiting for the session's first step" in page
+    assert 'id="live"' in page and "Waiting for the session&#39;s first step" in page
 
 
 def test_a_running_task_page_swaps_the_header_the_live_log_and_the_runs(client, project, run_db, indexer):

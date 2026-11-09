@@ -1,6 +1,6 @@
 """Text catalog for the UI and for texts built by code, in en and pt-BR (the project's `language`)."""
 
-from . import i18n_texts
+from . import i18n_pages, i18n_texts
 
 DEFAULT = "en"
 
@@ -68,6 +68,8 @@ CATALOG: dict[str, dict[str, str]] = {
 
 CATALOG["en"].update(i18n_texts.EN)
 CATALOG["pt-BR"].update(i18n_texts.PT)
+CATALOG["en"].update(i18n_pages.EN)
+CATALOG["pt-BR"].update(i18n_pages.PT)
 
 
 def has(key: str) -> bool:
@@ -80,9 +82,12 @@ def lang_of(gate_config) -> str:
     return "pt-BR" if language.startswith("pt") else DEFAULT
 
 
+def text(key: str, lang: str = DEFAULT) -> str:
+    """The unformatted text for `key` in `lang`; falls back to en, raises KeyError if missing in both."""
+    found = CATALOG.get(lang, {}).get(key)
+    return CATALOG[DEFAULT][key] if found is None else found
+
+
 def t(key: str, lang: str = DEFAULT, **kw) -> str:
     """The text for `key` in `lang`, formatted with kw; falls back to en, raises KeyError if missing in both."""
-    text = CATALOG.get(lang, {}).get(key)
-    if text is None:
-        text = CATALOG[DEFAULT][key]
-    return text.format(**kw)
+    return text(key, lang).format(**kw)

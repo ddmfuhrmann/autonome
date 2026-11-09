@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
 {% block title %}{{ doc|ref }}{% endblock %}
-{% block crumbs %}<a href="/ui/p/{{ project }}/waves">Waves</a><span class="sep">/</span><span aria-current="page">{{ doc|ref }}</span>{% endblock %}
+{% block crumbs %}<a href="/ui/p/{{ project }}/waves">{{ t('nav.waves') }}</a><span class="sep">/</span><span aria-current="page">{{ doc|ref }}</span>{% endblock %}
 {% block main %}
 {% set live = features|selectattr('progress.counts.running')|list %}
 <div class="stack stack--lg" data-refresh="10">
@@ -9,24 +9,24 @@
 <div class="page-head">
   <div class="page-head__text">
     <div class="page-head__title"><span class="id">{{ doc|ref }}</span><h1>{{ doc.body.title }}</h1>{{ ui.st('running' if live and doc.status == 'approved' else doc.status, live=true) }}</div>
-    <div class="page-head__meta"><span>composed {{ doc.created_at|when }}</span><span>{{ features|length }} features · {{ progress.total }} tasks</span><span class="mono num">{{ progress.tokens|tokens }} tokens · {{ progress.cost|money }}</span></div>
+    <div class="page-head__meta"><span>{{ t('c.composed', when=doc.created_at|when) }}</span><span>{{ t('wave.features_tasks', features=features|length, tasks=progress.total) }}</span><span class="mono num">{{ t('c.spend', tokens=progress.tokens|tokens, cost=progress.cost|money) }}</span></div>
   </div>
-  <div class="page-head__actions">{{ ui.head_danger(project, doc, actions) }}<a class="btn" href="/ui/p/{{ project }}/queue">Open queue</a></div>
+  <div class="page-head__actions">{{ ui.head_danger(project, doc, actions) }}<a class="btn" href="/ui/p/{{ project }}/queue">{{ t('wave.open_queue') }}</a></div>
 </div>
 
 {{ ui.decision(project, doc, actions) }}
 
 <div class="grid grid--4">
-  <div class="stat"><span class="label">Tasks done</span><span class="stat__value">{{ progress.done }}<span class="muted" style="font-size: 16px"> / {{ progress.total }}</span></span>{{ ui.progress(progress) }}</div>
-  <div class="stat"><span class="label">Running</span><span class="stat__value">{{ progress.counts.running }}</span><span class="stat__delta">{{ progress.counts.on_hold }} on hold</span></div>
-  <div class="stat"><span class="label">Blocked</span><span class="stat__value">{{ progress.counts.blocked }}</span><span class="stat__delta">tasks</span></div>
-  <div class="stat"><span class="label">Tokens</span><span class="stat__value">{{ progress.tokens|tokens }}</span><span class="stat__delta">{{ progress.cost|money }}</span></div>
+  <div class="stat"><span class="label">{{ t('wave.tasks_done') }}</span><span class="stat__value">{{ progress.done }}<span class="muted" style="font-size: 16px"> / {{ progress.total }}</span></span>{{ ui.progress(progress) }}</div>
+  <div class="stat"><span class="label">{{ t('status.running') }}</span><span class="stat__value">{{ progress.counts.running }}</span><span class="stat__delta">{{ t('wave.on_hold_n', n=progress.counts.on_hold) }}</span></div>
+  <div class="stat"><span class="label">{{ t('status.blocked') }}</span><span class="stat__value">{{ progress.counts.blocked }}</span><span class="stat__delta">{{ t('c.tasks_unit') }}</span></div>
+  <div class="stat"><span class="label">{{ t('col.tokens') }}</span><span class="stat__value">{{ progress.tokens|tokens }}</span><span class="stat__delta">{{ progress.cost|money }}</span></div>
 </div>
 
 <section class="card" aria-labelledby="order-h">
-  <div class="card__head"><h2 class="card__title" id="order-h">Order of play</h2></div>
+  <div class="card__head"><h2 class="card__title" id="order-h">{{ t('wave.order') }}</h2></div>
   <div class="card__body">
-    <div class="lanes" role="img" aria-label="{% for f in features %}{{ f.plan.feature if f.plan else '?' }} ({{ f.plan.status if f.plan else 'missing' }}){{ ', then ' if not loop.last }}{% endfor %}">
+    <div class="lanes" role="img" aria-label="{% for f in features %}{{ f.plan.feature if f.plan else '?' }} ({{ f.plan.status if f.plan else t('wave.missing') }}){{ t('wave.then') if not loop.last }}{% endfor %}">
       {% for f in features %}{% set s = 'running' if f.progress.counts.running else (f.plan.status if f.plan else 'abandoned') %}
       <span class="lanes__node{{ ' is-live' if s == 'running' }}"><span class="st st--{{ s }} st--icon st--bare"><span class="sr-only">{{ s|label }}</span></span>{{ f.plan.feature or f.plan.body.title if f.plan else '?' }}</span>
       {% if not loop.last %}<span class="lanes__link"></span>{% endif %}
@@ -37,7 +37,7 @@
 
 <div class="grid grid--main-aside">
   <section class="stack" aria-labelledby="feat-h">
-    <div class="section-head"><h2 id="feat-h">Features</h2><span class="count">{{ features|length }}</span></div>
+    <div class="section-head"><h2 id="feat-h">{{ t('nav.features') }}</h2><span class="count">{{ features|length }}</span></div>
     <ol class="track">
       {% for f in features %}{% set p = f.plan %}{% set s = 'running' if f.progress.counts.running else (p.status if p else 'abandoned') %}
       <li class="track__item{{ ' is-done' if s == 'done' }}">
@@ -45,16 +45,16 @@
         <div class="track__body">
           <div class="feat{{ ' feat--live' if s == 'running' }}{{ ' feat--held' if s == 'held' }}">
             <div class="stack stack--sm">
-              <div class="feat__name">{% if p %}{{ ui.doc_link(project, p) }}{% if p.feature %}<span class="tag tag--feature">{{ p.feature }}</span>{% endif %}{% else %}missing plan{% endif %}</div>
+              <div class="feat__name">{% if p %}{{ ui.doc_link(project, p) }}{% if p.feature %}<span class="tag tag--feature">{{ p.feature }}</span>{% endif %}{% else %}{{ t('wave.missing_plan') }}{% endif %}</div>
               <div class="feat__deps">
-                {% if f.after %}<span>after</span><span class="mono">{% for a in f.after %}{{ a|ref('plan') }}{{ ', ' if not loop.last }}{% endfor %}</span>{% else %}<span>no dependencies</span>{% endif %}
+                {% if f.after %}<span>{{ t('wave.after') }}</span><span class="mono">{% for a in f.after %}{{ a|ref('plan') }}{{ ', ' if not loop.last }}{% endfor %}</span>{% else %}<span>{{ t('c.dash_dep') }}</span>{% endif %}
                 {% if p %}<span>·</span>{{ ui.st(p.status, sm=true) }}{% endif %}
-                {% if p and p.body.preflight %}<span>·</span>{{ ui.st(p.body.preflight.verdict, sm=true, text='Preflight ' ~ p.body.preflight.verdict) }}{% endif %}
-                {% if p and p.status == 'held' %}<a href="/ui/p/{{ project }}/approvals">revision waiting on you</a>{% endif %}
+                {% if p and p.body.preflight %}<span>·</span>{{ ui.st(p.body.preflight.verdict, sm=true, text=t('wave.preflight_verdict', verdict=p.body.preflight.verdict)) }}{% endif %}
+                {% if p and p.status == 'held' %}<a href="/ui/p/{{ project }}/approvals">{{ t('wave.revision_waiting') }}</a>{% endif %}
               </div>
             </div>
             <div class="feat__right">
-              <div class="row row--between"><span class="mono" style="font-size: 12px">{{ f.progress.done }} / {{ f.progress.total or (p.body.tasks|length if p else 0) }} tasks</span><span class="mono muted" style="font-size: 12px">{{ f.progress.cost|money }}</span></div>
+              <div class="row row--between"><span class="mono" style="font-size: 12px">{{ t('wave.tasks_progress', done=f.progress.done, total=f.progress.total or (p.body.tasks|length if p else 0)) }}</span><span class="mono muted" style="font-size: 12px">{{ f.progress.cost|money }}</span></div>
               {{ ui.progress(f.progress) }}
             </div>
           </div>
@@ -64,21 +64,21 @@
     </ol>
     {% if summary.rows %}
     <section class="card" aria-labelledby="sum-h">
-      <div class="card__head"><h2 class="card__title" id="sum-h">How it played</h2>
-        <span class="push muted" style="font-size: 12px">{{ summary.merged }} merged · {{ summary.blocked }} blocked · {{ summary.held }} held · {{ summary.totals.duration_s|duration }}</span></div>
+      <div class="card__head"><h2 class="card__title" id="sum-h">{{ t('wave.how_played') }}</h2>
+        <span class="push muted" style="font-size: 12px">{{ t('wave.summary', merged=summary.merged, blocked=summary.blocked, held=summary.held, duration=summary.totals.duration_s|duration) }}</span></div>
       <div class="card__body card__body--flush" style="overflow-x: auto">
         <table class="table">
-          <thead><tr><th>Task</th><th>Status</th><th class="num">Sessions</th><th class="num">Gate retries</th><th class="num">Review rounds</th><th class="num">Time</th><th class="num">Tokens</th><th class="num">Cost</th><th>Review after merge</th></tr></thead>
+          <thead><tr><th>{{ t('col.task') }}</th><th>{{ t('col.status') }}</th><th class="num">{{ t('col.sessions') }}</th><th class="num">{{ t('col.gate_retries') }}</th><th class="num">{{ t('col.review_rounds') }}</th><th class="num">{{ t('col.time') }}</th><th class="num">{{ t('col.tokens') }}</th><th class="num">{{ t('col.cost') }}</th><th>{{ t('col.review_after_merge') }}</th></tr></thead>
           <tbody>
           {% for r in summary.rows %}
           <tr><td>{{ ui.doc_link(project, r.task) }}{% if r.reason %}<div class="muted" style="font-size: 12px; white-space: pre-wrap">{{ r.reason|truncate(220) }}</div>{% endif %}</td>
             <td>{{ ui.st(r.task.status, sm=true) }}</td><td class="num">{{ r.sessions }}</td><td class="num">{{ r.retries }}</td>
             <td class="num">{{ r.review_rounds }}</td><td class="num">{{ r.duration_s|duration if r.duration_s else '–' }}</td>
             <td class="num mono">{{ r.tokens|tokens }}</td><td class="num mono">{{ r.cost|money }}</td>
-            <td>{% set pr = r.after_merge %}{% if not pr %}<span class="muted">—</span>{% elif pr.status == 'pending' %}<a href="/ui/p/{{ project }}/approvals?kind=after_merge">to review</a>{% elif pr.status == 'reviewed' %}✓{% else %}<a href="/ui/p/{{ project }}/documents/{{ pr.fix_task_id }}">fix → {{ pr.fix_task_id|ref('task') }}</a>{% endif %}</td></tr>
+            <td>{% set pr = r.after_merge %}{% if not pr %}<span class="muted">—</span>{% elif pr.status == 'pending' %}<a href="/ui/p/{{ project }}/approvals?kind=after_merge">{{ t('wave.to_review') }}</a>{% elif pr.status == 'reviewed' %}✓{% else %}<a href="/ui/p/{{ project }}/documents/{{ pr.fix_task_id }}">{{ t('wave.fix') }} {{ pr.fix_task_id|ref('task') }}</a>{% endif %}</td></tr>
           {% endfor %}
           </tbody>
-          <tfoot><tr><th>Total</th><th></th><th class="num">{{ summary.totals.sessions }}</th><th class="num">{{ summary.totals.retries }}</th><th class="num">{{ summary.totals.review_rounds }}</th>
+          <tfoot><tr><th>{{ t('col.total') }}</th><th></th><th class="num">{{ summary.totals.sessions }}</th><th class="num">{{ summary.totals.retries }}</th><th class="num">{{ summary.totals.review_rounds }}</th>
             <th class="num">{{ summary.totals.duration_s|duration }}</th><th class="num mono">{{ summary.totals.tokens|tokens }}</th><th class="num mono">{{ summary.totals.cost|money }}</th><th></th></tr></tfoot>
         </table>
       </div>
@@ -87,19 +87,19 @@
   </section>
   <aside class="stack">
     <div class="card">
-      <div class="card__head"><h2 class="card__title">Goal</h2></div>
+      <div class="card__head"><h2 class="card__title">{{ t('c.goal') }}</h2></div>
       <div class="card__body prose">{{ doc.body.goal|md }}
-        {% if doc.body.out_of_scope %}<h3>Out of scope</h3><ul>{% for o in doc.body.out_of_scope %}<li>{{ o|mdi }}</li>{% endfor %}</ul>{% endif %}
+        {% if doc.body.out_of_scope %}<h3>{{ t('c.out_of_scope') }}</h3><ul>{% for o in doc.body.out_of_scope %}<li>{{ o|mdi }}</li>{% endfor %}</ul>{% endif %}
       </div>
     </div>
     {% if doc.body.retro_done %}
     <div class="card">
-      <div class="card__head"><h2 class="card__title">What the process learned</h2><a class="push muted" style="font-size: 12px" href="/ui/p/{{ project }}/approvals">proposals</a></div>
-      <div class="card__body prose" style="font-size: 13px">{{ doc.body.retro_done.summary|md }}<p class="muted">Retro done {{ doc.body.retro_done.at }}. Proposed conventions wait for you on Approvals.</p></div>
+      <div class="card__head"><h2 class="card__title">{{ t('wave.learned') }}</h2><a class="push muted" style="font-size: 12px" href="/ui/p/{{ project }}/approvals">{{ t('wave.proposals') }}</a></div>
+      <div class="card__body prose" style="font-size: 13px">{{ doc.body.retro_done.summary|md }}<p class="muted">{{ t('wave.retro_done', at=doc.body.retro_done.at) }}</p></div>
     </div>
     {% endif %}
     {% if doc.body.discussion %}
-    <details class="card"><summary class="card__head"><span class="card__title">How it was composed</span><span class="push muted" style="font-size: 12px">{{ doc.body.discussion|length }} turns</span></summary>
+    <details class="card"><summary class="card__head"><span class="card__title">{{ t('c.how_composed') }}</span><span class="push muted" style="font-size: 12px">{{ t('c.turns_n', n=doc.body.discussion|length) }}</span></summary>
       <div class="card__body">{% for t in doc.body.discussion %}<p style="font-size: 13px"><strong>{{ t.role }}:</strong> {{ t.text }}</p>{% endfor %}</div>
     </details>
     {% endif %}

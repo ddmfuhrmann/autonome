@@ -5,13 +5,13 @@
 {% set code_keys = ('yaml', 'diff', 'diff_stat', 'output', 'mermaid', 'last_output', 'transcript') %}
 {% set keys = (['summary'] if body.summary else []) + body.keys()|reject('equalto', 'summary')|list %}
 {% macro cell(v) -%}
-{% if v is sameas true or v is sameas false %}<span class="st st--{{ 'passed' if v else 'failed' }}">{{ 'yes' if v else 'no' }}</span>
+{% if v is sameas true or v is sameas false %}<span class="st st--{{ 'passed' if v else 'failed' }}">{{ t('changes.yes') if v else t('changes.no') }}</span>
 {%- elif v is mapping %}<span class="wrap mono" style="font-size: 12px; color: var(--muted)">{{ v|tojson }}</span>
 {%- elif v is sequence and v is not string %}{{ v|join('; ') }}
 {%- else %}<span class="wrap">{{ v|mdi }}</span>{% endif %}
 {%- endmacro %}
 {% macro state_cell(v) -%}
-<details><summary class="more" style="cursor: pointer; list-style: none">State (JSON)</summary><pre class="code" style="margin-top: 10px">{{ v|state_text }}</pre></details>
+<details><summary class="more" style="cursor: pointer; list-style: none">{{ t('body.state_json') }}</summary><pre class="code" style="margin-top: 10px">{{ v|state_text }}</pre></details>
 {%- endmacro %}
 {% set state_keys = ('triage', 'triage_history', 'screening', 'preflight') %}
 {% for key in keys if key not in hidden and body[key] not in (None, '', [], {}) %}{% set value = body[key] %}
@@ -29,4 +29,4 @@
   {% else %}<p>{{ cell(value) }}</p>{% endif %}
 </section>
 {% endfor %}
-<details><summary class="more" style="cursor: pointer; list-style: none">Raw JSON</summary><pre class="code" style="margin-top: 10px">{{ body|pretty }}</pre></details>
+<details><summary class="more" style="cursor: pointer; list-style: none">{{ t('body.raw_json') }}</summary><pre class="code" style="margin-top: 10px">{{ body|pretty }}</pre></details>

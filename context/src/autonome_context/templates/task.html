@@ -2,123 +2,123 @@
 {% import "_ui.html" as ui with context %}
 {% block title %}{{ doc|ref }}{% endblock %}
 {% block crumbs %}{% if plan %}<a href="/ui/p/{{ project }}/documents/{{ plan.id }}">{{ plan|ref }}</a><span class="sep">/</span>{% endif %}<span aria-current="page">{{ doc|ref }}</span>{% endblock %}
-{% block topbar %}{% if doc.status in ('pending', 'running') %}<span class="live" aria-live="polite">Live</span>{% endif %}{% endblock %}
+{% block topbar %}{% if doc.status in ('pending', 'running') %}<span class="live" aria-live="polite">{{ t('c.live') }}</span>{% endif %}{% endblock %}
 {% block main %}
 {% set b = doc.body %}
 <div class="page-head"{% if doc.status in ('pending', 'running') %} data-refresh="3"{% endif %}>
   <div class="page-head__text">
     <div class="page-head__title"><span class="id">{{ doc|ref }}</span><h1>{{ b.title }}</h1>
       {% set pr = b.after_merge_review %}{% if pr %}
-      {% if pr.status == 'pending' %}<a class="tag" href="/ui/p/{{ project }}/approvals?kind=after_merge">Review pending</a>
-      {% elif pr.status == 'reviewed' %}<span class="tag tag--feature">Reviewed ✓</span>
-      {% else %}<a class="tag" href="/ui/p/{{ project }}/documents/{{ pr.fix_task_id }}" title="{{ pr.reason }}">Needs a fix → {{ pr.fix_task_id|ref('task') }}</a>{% endif %}
+      {% if pr.status == 'pending' %}<a class="tag" href="/ui/p/{{ project }}/approvals?kind=after_merge">{{ t('task.review_pending') }}</a>
+      {% elif pr.status == 'reviewed' %}<span class="tag tag--feature">{{ t('task.reviewed') }}</span>
+      {% else %}<a class="tag" href="/ui/p/{{ project }}/documents/{{ pr.fix_task_id }}" title="{{ pr.reason }}">{{ t('task.needs_fix') }} {{ pr.fix_task_id|ref('task') }}</a>{% endif %}
       {% endif %}</div>
     <div class="page-head__meta" id="task-meta" data-live>
       {{ ui.st(doc.status, live=true) }}
-      {% if stages %}<ol class="stages" aria-label="Stages">{% for name, cls in stages %}<li class="{{ cls }}"{% if cls == 'is-current' %} aria-current="step"{% endif %}><span>{{ name }}</span></li>{% endfor %}</ol>{% endif %}
+      {% if stages %}<ol class="stages" aria-label="{{ t('task.stages') }}">{% for name, cls in stages %}<li class="{{ cls }}"{% if cls == 'is-current' %} aria-current="step"{% endif %}><span>{{ name }}</span></li>{% endfor %}</ol>{% endif %}
     </div>
   </div>
-  <div class="page-head__actions">{{ ui.head_danger(project, doc, actions) }}{% if last and last.branch %}<span class="mono muted" style="font-size: 12px">branch {{ last.branch }}</span>{% endif %}</div>
+  <div class="page-head__actions">{{ ui.head_danger(project, doc, actions) }}{% if last and last.branch %}<span class="mono muted" style="font-size: 12px">{{ t('task.branch', name=last.branch) }}</span>{% endif %}</div>
 </div>
 
 {% if doc.status == 'on_hold' and last %}
-<div class="callout callout--hold"><div><strong>Held before merge:</strong> gates passed{{ ' and the reviewer approved' if last.review and last.review.verdict == 'pass' }}. Read the diff below before releasing it.</div></div>
+<div class="callout callout--hold"><div><strong>{{ t('task.held_head') }}</strong> {{ t('task.held_clean') if last.review and last.review.verdict == 'pass' else t('task.held_plain') }}</div></div>
 {% endif %}
 {% set sat = runs|selectattr('satisfied_by')|list|last %}
 {% if sat and doc.status == 'done' %}
-<div class="callout"><div><strong>Already satisfied by <span class="mono">{{ sat.satisfied_by }}</span></strong>: closed without a merge, the Jev accepted the proof.</div></div>
+<div class="callout"><div><strong>{{ t('task.satisfied_head') }} <span class="mono">{{ sat.satisfied_by }}</span></strong>{{ t('task.satisfied_tail') }}</div></div>
 {% endif %}
 {% set sr = b.staff_revision %}
 {% if sr %}
-<section class="callout{{ ' callout--hold' if sr.verdict == 'hold' }}" aria-label="Staff revision"><div>
-  <h2>Staff revision</h2>
-  <p><strong>{{ 'Accepted: the spec below is the revised one.' if sr.verdict == 'accept' else 'Held: the staff proposed a revision the Jev did not accept; the spec is unchanged.' }}</strong>
+<section class="callout{{ ' callout--hold' if sr.verdict == 'hold' }}" aria-label="{{ t('task.staff_revision') }}"><div>
+  <h2>{{ t('task.staff_revision') }}</h2>
+  <p><strong>{{ t('task.staff_accepted') if sr.verdict == 'accept' else t('task.staff_held') }}</strong>
     <span class="faint">· {{ sr.model }}</span></p>
-  <p><strong>Diagnosis:</strong></p><pre>{{ sr.diagnosis }}</pre>
+  <p><strong>{{ t('task.diagnosis') }}</strong></p><pre>{{ sr.diagnosis }}</pre>
   {% if sr.answers %}<p class="faint">{% for k, v in sr.answers.items() %}{{ k }} {{ v }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-  <h3>Original</h3>
+  <h3>{{ t('task.original') }}</h3>
   <p>{{ sr.original.title }}</p><pre>{{ sr.original.spec }}</pre>
   <ul>{% for a in sr.original.acceptance %}<li>{{ a }}</li>{% endfor %}</ul>
   {% set rev = sr.revised if sr.verdict == 'hold' else b %}
-  <h3>{{ 'Proposed' if sr.verdict == 'hold' else 'Revised' }}</h3>
+  <h3>{{ t('task.proposed') if sr.verdict == 'hold' else t('task.revised') }}</h3>
   <p>{{ rev.title }}</p><pre>{{ rev.spec }}</pre>
   <ul>{% for a in rev.acceptance %}<li>{{ a }}</li>{% endfor %}</ul>
 </div></section>
 {% endif %}
 {% set pr = runs|selectattr('pr_url')|list|last %}
 {% if pr and doc.status == 'in_pr' %}
-<div class="callout callout--hold"><div><strong>Pull request open:</strong> {{ 'GitHub merges it when CI passes.' if pr.pr_mode == 'auto' else 'merge it on GitHub; the runner picks it up from there.' }}
+<div class="callout callout--hold"><div><strong>{{ t('task.pr_open') }}</strong> {{ t('task.pr_auto') if pr.pr_mode == 'auto' else t('task.pr_manual') }}
   <a class="accent" href="{{ pr.pr_url }}" target="_blank" rel="noopener noreferrer">{{ pr.pr_url }}</a></div></div>
 {% endif %}
 {% if doc.status == 'paused' %}
-<div class="callout callout--hold"><div><strong>Paused with the queue.</strong> The session{% if last and last.worktree %} and the worktree <span class="mono">{{ last.worktree }}</span>{% endif %} are kept. {% if side.paused %}Resume the queue to continue in the same session, or abandon the task.{% else %}The queue was resumed; the runner continues it in the same session.{% endif %}</div>
+<div class="callout callout--hold"><div><strong>{{ t('task.paused_head') }}</strong> {{ t('task.paused_session') }}{% if last and last.worktree %} {{ t('task.and_the_worktree') }} <span class="mono">{{ last.worktree }}</span>{% endif %} {{ t('task.paused_kept') }} {% if side.paused %}{{ t('task.paused_resume') }}{% else %}{{ t('task.paused_resumed') }}{% endif %}</div>
   {% if side.paused %}{{ ui.resume_button(project) }}{% endif %}</div>
 {% endif %}
 {{ ui.decision(project, doc, actions) }}
 
-<nav class="tabs" aria-label="Task sections">
-  <a href="#spec" aria-current="page">Spec</a>{% if events %}<a href="#live">Live <span class="count-pill">{{ events|length }}</span></a>{% endif %}<a href="#runs">Runs <span class="count-pill">{{ runs|length }}</span></a>
-  {% if diff_run %}<a href="#diff">Diff <span class="count-pill">{{ (diff_run.diff|diff_files)|length }} files</span></a>{% endif %}
+<nav class="tabs" aria-label="{{ t('task.sections') }}">
+  <a href="#spec" aria-current="page">{{ t('c.spec') }}</a>{% if events %}<a href="#live">{{ t('c.live') }} <span class="count-pill">{{ events|length }}</span></a>{% endif %}<a href="#runs">{{ t('task.runs') }} <span class="count-pill">{{ runs|length }}</span></a>
+  {% if diff_run %}<a href="#diff">{{ t('c.diff') }} <span class="count-pill">{{ t('c.files_n', n=(diff_run.diff|diff_files)|length) }}</span></a>{% endif %}
 </nav>
 
 <div class="grid grid--main-aside">
 <div class="stack stack--lg">
   <section class="card" id="spec">
-    <div class="card__head"><h2 class="card__title">Spec</h2></div>
+    <div class="card__head"><h2 class="card__title">{{ t('c.spec') }}</h2></div>
     <div class="card__body">
       <div class="prose">{{ b.spec|md }}</div>
-      {% if b.acceptance %}<h3>Acceptance criteria</h3><ul class="checklist">{% for a in b.acceptance %}<li class="{{ 'is-met' if doc.status == 'done' }}">{{ a|mdi }}</li>{% endfor %}</ul>{% endif %}
+      {% if b.acceptance %}<h3>{{ t('c.acceptance') }}</h3><ul class="checklist">{% for a in b.acceptance %}<li class="{{ 'is-met' if doc.status == 'done' }}">{{ a|mdi }}</li>{% endfor %}</ul>{% endif %}
     </div>
   </section>
   {% if events or doc.status in ('pending', 'running') %}
   <section class="card" id="live" aria-labelledby="live-h" data-live>
-    <div class="card__head"><h2 class="card__title" id="live-h">Live</h2>
-      <span class="push muted" style="font-size: 12px">{% if doc.status == 'running' %}{{ ui.eq() }} updating while it plays{% else %}what the sessions did{% endif %}</span></div>
+    <div class="card__head"><h2 class="card__title" id="live-h">{{ t('c.live') }}</h2>
+      <span class="push muted" style="font-size: 12px">{% if doc.status == 'running' %}{{ ui.eq() }} {{ t('task.updating') }}{% else %}{{ t('task.sessions_did') }}{% endif %}</span></div>
     <div class="card__body">
-      {% if events %}<ol class="live-log" aria-label="Newest first">{% for e in events|reverse %}
+      {% if events %}<ol class="live-log" aria-label="{{ t('task.newest_first') }}">{% for e in events|reverse %}
         <li class="k-{{ e.kind }}"><span class="t">{{ e.at|clock }}</span><span class="r">{{ e.role }}</span>{% if e.kind == 'say' %}<div class="x prose">{{ e.text|md }}</div>{% else %}<span class="x">{{ e.text }}</span>{% endif %}</li>
       {% endfor %}</ol>
-      {% else %}<p class="empty">Waiting for the session's first step…</p>{% endif %}
+      {% else %}<p class="empty">{{ t('task.first_step') }}</p>{% endif %}
     </div>
   </section>
   {% endif %}
   <section class="stack" aria-labelledby="runs-h">
-  <div class="section-head"><h2 id="runs-h">Runs</h2><span class="count">{{ runs|length }}</span></div>
+  <div class="section-head"><h2 id="runs-h">{{ t('task.runs') }}</h2><span class="count">{{ runs|length }}</span></div>
   <ol class="timeline" id="runs" data-live>
     {% if doc.status == 'running' %}
     <li class="tl"><span class="tl__node">{{ ui.icon_st('running') }}</span>
-      <div class="tl__body"><div class="tl__head"><strong>Run {{ runs|length + 1 }}</strong>{{ ui.eq() }}<span class="tl__time">started {{ doc.updated_at|ago }}</span></div>
-        <div class="callout callout--live"><div>An implementer session is running this task in its own worktree. Gates and the reviewer run when it ends its turn.</div></div></div></li>
+      <div class="tl__body"><div class="tl__head"><strong>{{ t('task.run_n', n=runs|length + 1) }}</strong>{{ ui.eq() }}<span class="tl__time">{{ t('task.started', ago=doc.updated_at|ago) }}</span></div>
+        <div class="callout callout--live"><div>{{ t('task.running_note') }}</div></div></div></li>
     {% endif %}
     {% for run in runs|reverse %}{% set n = runs|length - loop.index0 %}
     {% set gates = gates_by_session.get(run.session_id, []) %}
     <li class="tl"><span class="tl__node">{{ ui.icon_st(run.outcome or 'done') }}</span>
       <div class="tl__body">
-        <div class="tl__head"><strong>Run {{ n }}</strong>{{ ui.st(run.outcome or 'done', sm=true) }}
-          <span class="tl__time">{{ run.at|when }}{% if run.tokens %} · {{ run.tokens|tokens }} tokens{% endif %}{% if run.cost_usd %} · {{ run.cost_usd|money }}{% endif %}</span></div>
-        {% if run.worktree and run.outcome == 'paused' %}<p class="muted" style="font-size: 13px">Worktree <span class="mono">{{ run.worktree }}</span></p>{% endif %}
+        <div class="tl__head"><strong>{{ t('task.run_n', n=n) }}</strong>{{ ui.st(run.outcome or 'done', sm=true) }}
+          <span class="tl__time">{{ run.at|when }}{% if run.tokens %} · {{ t('c.tokens_n', n=run.tokens|tokens) }}{% endif %}{% if run.cost_usd %} · {{ run.cost_usd|money }}{% endif %}</span></div>
+        {% if run.worktree and run.outcome == 'paused' %}<p class="muted" style="font-size: 13px">{{ t('task.worktree') }} <span class="mono">{{ run.worktree }}</span></p>{% endif %}
         {% if run.reason %}<div class="callout callout--{{ 'block' if run.outcome in ('blocked', 'error', 'merge-failed') else 'hold' }}"><div class="prose">{{ run.reason|md }}</div></div>{% endif %}
         {% if run.diff_stat %}<pre class="code">{{ run.diff_stat }}</pre>{% endif %}
       </div></li>
     {% if run.review %}
     <li class="tl"><span class="tl__node">{{ ui.icon_st('passed' if run.review.verdict == 'pass' else 'failed') }}</span>
       <div class="tl__body">
-        <div class="tl__head"><strong>Review{% if run.review_rounds %} · round {{ run.review_rounds }}{% endif %}</strong>{{ ui.st('passed' if run.review.verdict == 'pass' else 'failed', sm=true, text=run.review.verdict) }}</div>
-        {% if run.review.findings %}{{ ui.findings(run.review) }}{% else %}<p class="muted" style="font-size: 13px">No findings.</p>{% endif %}
+        <div class="tl__head"><strong>{{ t('task.review') }}{% if run.review_rounds %}{{ t('task.round_n', n=run.review_rounds) }}{% endif %}</strong>{{ ui.st('passed' if run.review.verdict == 'pass' else 'failed', sm=true, text=run.review.verdict) }}</div>
+        {% if run.review.findings %}{{ ui.findings(run.review) }}{% else %}<p class="muted" style="font-size: 13px">{{ t('task.no_findings') }}</p>{% endif %}
       </div></li>
     {% endif %}
     {% if gates %}{% set failing = gates|rejectattr('passed')|list %}{% set retried = gates|selectattr('failures')|list %}
     <li class="tl"><span class="tl__node">{{ ui.icon_st('failed' if failing else ('retry' if retried else 'passed')) }}</span>
       <div class="tl__body">
-        <div class="tl__head"><strong>Gates</strong>{{ ui.st('failed' if failing else 'passed', sm=true, text=(gates|length - failing|length) ~ ' / ' ~ gates|length) }}
-          {% if retried %}<span class="muted" style="font-size: 12px">{{ retried|sum(attribute='failures') }} failure{{ 's' if retried|sum(attribute='failures') > 1 }} fixed by retry</span>{% endif %}</div>
+        <div class="tl__head"><strong>{{ t('c.gates') }}</strong>{{ ui.st('failed' if failing else 'passed', sm=true, text=(gates|length - failing|length) ~ ' / ' ~ gates|length) }}
+          {% if retried %}<span class="muted" style="font-size: 12px">{{ t('task.fixed_other', n=retried|sum(attribute='failures')) if retried|sum(attribute='failures') > 1 else t('task.fixed_one', n=retried|sum(attribute='failures')) }}</span>{% endif %}</div>
         <ul class="gates">{% for g in gates %}<li>{{ ui.st('passed' if g.passed else 'failed', sm=true) }}{{ g.gate }}
-          {% if g.runs > 1 %}<span class="cmd">ran {{ g.runs }}×{% if g.failures %}, failed {{ g.failures }}×{% endif %}</span>{% endif %}<span class="dur">{{ '%.1f'|format(g.ms / 1000) }}s</span>
-          {% if g.output %}<details style="width: 100%"><summary class="muted" style="font-size: 12px; cursor: pointer">{{ 'Output' if not g.passed else 'Output of the last failure' }}</summary><pre class="log">{{ g.output }}</pre></details>{% endif %}</li>{% endfor %}</ul>
+          {% if g.runs > 1 %}<span class="cmd">{{ t('task.ran_n', n=g.runs) }}{% if g.failures %}{{ t('task.failed_n', n=g.failures) }}{% endif %}</span>{% endif %}<span class="dur">{{ '%.1f'|format(g.ms / 1000) }}s</span>
+          {% if g.output %}<details style="width: 100%"><summary class="muted" style="font-size: 12px; cursor: pointer">{{ t('c.output') if not g.passed else t('task.output_last_failure') }}</summary><pre class="log">{{ g.output }}</pre></details>{% endif %}</li>{% endfor %}</ul>
       </div></li>
     {% endif %}
     {% else %}
-    {% if doc.status != 'running' %}<li class="tl"><span class="tl__node">{{ ui.icon_st(doc.status) }}</span><div class="tl__body"><p class="empty">Not played yet.</p></div></li>{% endif %}
+    {% if doc.status != 'running' %}<li class="tl"><span class="tl__node">{{ ui.icon_st(doc.status) }}</span><div class="tl__body"><p class="empty">{{ t('task.not_played') }}</p></div></li>{% endif %}
     {% endfor %}
   </ol>
   </section>
@@ -127,30 +127,30 @@
   <aside class="stack">
     {% if last %}
     <div class="card{{ ' card--live' if doc.status == 'running' }}">
-      <div class="card__head"><h2 class="card__title">Spent</h2></div>
+      <div class="card__head"><h2 class="card__title">{{ t('task.spent') }}</h2></div>
       <div class="card__body">
         {% set tok, usd = doc|spent %}
         <dl class="kv">
-          <dt>Runs</dt><dd class="mono">{{ runs|length }}</dd>
-          <dt>Cost</dt><dd class="mono">{{ usd|money }}</dd>
-          <dt>Retries</dt><dd class="mono">{{ retries }}{% if cfg %} of {{ cfg.retries.max }} per run{% endif %}</dd>
+          <dt>{{ t('task.runs') }}</dt><dd class="mono">{{ runs|length }}</dd>
+          <dt>{{ t('task.cost') }}</dt><dd class="mono">{{ usd|money }}</dd>
+          <dt>{{ t('col.retries') }}</dt><dd class="mono">{{ retries }}{% if cfg %} {{ t('task.retries_of', n=retries, max=cfg.retries.max) }}{% endif %}</dd>
         </dl>
-        {% if cfg %}{{ ui.meter('tokens, last run', last.tokens or 0, cfg.budget.task_tokens) }}{% endif %}
+        {% if cfg %}{{ ui.meter(t('task.meter_tokens'), last.tokens or 0, cfg.budget.task_tokens) }}{% endif %}
       </div>
     </div>
     {% endif %}
     <div class="card">
-      <div class="card__head"><h2 class="card__title">Details</h2></div>
+      <div class="card__head"><h2 class="card__title">{{ t('task.details') }}</h2></div>
       <div class="card__body">
         <dl class="kv">
-          {% if plan %}<dt>Plan</dt><dd>{{ ui.doc_link(project, plan) }}</dd>{% endif %}
-          {% if doc.feature %}<dt>Feature</dt><dd><a class="tag tag--feature" href="/ui/p/{{ project }}/features/{{ doc.feature }}">{{ doc.feature }}</a></dd>{% endif %}
-          {% if doc.layers %}<dt>Layer</dt><dd>{% for l in doc.layers %}<span class="tag tag--layer">{{ l }}</span>{% endfor %}</dd>{% endif %}
-          {% if b.depends_on %}<dt>After</dt><dd class="mono">{% for d in b.depends_on %}<a href="/ui/p/{{ project }}/documents/{{ d }}">{{ d|ref('task') }}</a>{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
-          {% if b.after_plans %}<dt>Waits for</dt><dd class="mono">{% for p in b.after_plans %}<a href="/ui/p/{{ project }}/documents/{{ p }}">{{ p|ref('plan') }}</a>{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
-          {% if b.hold_before_merge %}<dt>Hold before merge</dt><dd>waits for you before merging</dd>{% endif %}
-          {% if b.source %}<dt>Source</dt><dd>{{ b.source }}</dd>{% endif %}
-          {% if b.adds_gates %}<dt>Adds gates</dt><dd>{% for g in b.adds_gates %}<span class="tag tag--gate">{{ g.name }}</span>{% endfor %}</dd>{% endif %}
+          {% if plan %}<dt>{{ t('c.plan') }}</dt><dd>{{ ui.doc_link(project, plan) }}</dd>{% endif %}
+          {% if doc.feature %}<dt>{{ t('c.feature') }}</dt><dd><a class="tag tag--feature" href="/ui/p/{{ project }}/features/{{ doc.feature }}">{{ doc.feature }}</a></dd>{% endif %}
+          {% if doc.layers %}<dt>{{ t('c.layer') }}</dt><dd>{% for l in doc.layers %}<span class="tag tag--layer">{{ l }}</span>{% endfor %}</dd>{% endif %}
+          {% if b.depends_on %}<dt>{{ t('c.after') }}</dt><dd class="mono">{% for d in b.depends_on %}<a href="/ui/p/{{ project }}/documents/{{ d }}">{{ d|ref('task') }}</a>{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
+          {% if b.after_plans %}<dt>{{ t('c.waits_for') }}</dt><dd class="mono">{% for p in b.after_plans %}<a href="/ui/p/{{ project }}/documents/{{ p }}">{{ p|ref('plan') }}</a>{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
+          {% if b.hold_before_merge %}<dt>{{ t('c.hold_before_merge') }}</dt><dd>{{ t('task.waits_for_you') }}</dd>{% endif %}
+          {% if b.source %}<dt>{{ t('c.source') }}</dt><dd>{{ b.source }}</dd>{% endif %}
+          {% if b.adds_gates %}<dt>{{ t('c.adds_gates') }}</dt><dd>{% for g in b.adds_gates %}<span class="tag tag--gate">{{ g.name }}</span>{% endfor %}</dd>{% endif %}
         </dl>
       </div>
     </div>
@@ -160,7 +160,7 @@
 {% if diff_run %}
 <section class="stack" id="diff" aria-labelledby="diff-h">
   {% set files = diff_run.diff|diff_files %}
-  <div class="section-head"><h2 id="diff-h">Diff</h2><span class="count">{{ files|length }} files · +{{ files|sum(attribute='add') }} −{{ files|sum(attribute='del') }}</span></div>
+  <div class="section-head"><h2 id="diff-h">{{ t('c.diff') }}</h2><span class="count">{{ t('c.files_n', n=files|length) }} · +{{ files|sum(attribute='add') }} −{{ files|sum(attribute='del') }}</span></div>
   {{ ui.diff(diff_run.diff, open_files=6) }}
 </section>
 {% endif %}

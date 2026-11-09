@@ -6,7 +6,7 @@
 <div class="stack stack--lg" data-refresh="10">
 <div class="stack stack--lg" id="document-live" data-live>
 {% if actions|rejectattr('style', 'equalto', 'danger')|list %}
-<div class="yourcall"><span class="yourcall__label">Your call</span>{{ ui.decision(project, doc, actions) }}</div>
+<div class="yourcall"><span class="yourcall__label">{{ t('doc.your_call') }}</span>{{ ui.decision(project, doc, actions) }}</div>
 {% endif %}
 <header class="page-head">
   <div class="page-head__text">
@@ -15,10 +15,10 @@
       <span>{{ doc.type|label|lower }} {{ doc|ref }}</span>
       {% if doc.status %}{{ ui.st(doc.status) }}{% endif %}
       {% if doc.feature %}<a href="/ui/p/{{ project }}/features/{{ doc.feature }}">{{ doc.feature }}</a>{% endif %}
-      {% if doc.layers %}<span>layers {{ doc.layers|join(', ') }}</span>{% endif %}
-      <span>v{{ doc.version }} · {{ doc.created_at|when }}</span>
-      {% if doc.commit_sha %}<span class="mono" style="font-size: 13px">commit {{ doc.commit_sha[:10] }}</span>{% endif %}
-      {% if doc.type == 'handoff' and doc.body.adherence_score is not none %}<span>adherence {{ '%.2f'|format(doc.body.adherence_score) }}</span>{% endif %}
+      {% if doc.layers %}<span>{{ t('doc.layers', layers=doc.layers|join(', ')) }}</span>{% endif %}
+      <span>{{ t('doc.version_when', version=doc.version, when=doc.created_at|when) }}</span>
+      {% if doc.commit_sha %}<span class="mono" style="font-size: 13px">{{ t('doc.commit', sha=doc.commit_sha[:10]) }}</span>{% endif %}
+      {% if doc.type == 'handoff' and doc.body.adherence_score is not none %}<span>{{ t('doc.adherence', score='%.2f'|format(doc.body.adherence_score)) }}</span>{% endif %}
     </p>
   </div>
   <div class="page-head__actions">{{ ui.head_danger(project, doc, actions) }}</div>
@@ -27,7 +27,7 @@
   <article>
     {% if doc.type == 'decision' and doc.body.human_choice %}
     <section>
-      <h2>Human's choice</h2>
+      <h2>{{ t('doc.human_choice') }}</h2>
       <blockquote>{{ doc.body.human_choice.quote }}</blockquote>
     </section>
     {% endif %}
@@ -36,13 +36,13 @@
   <aside>
     {% if links %}
     <section>
-      <h2>Links</h2>
-      <ul class="links">{% for l in links %}<li><a href="/ui/p/{{ project }}/documents/{{ l.id }}"><span class="id">{{ l.id|ref(l.type) }}</span>{% if l.status %}{{ ui.st(l.status, sm=true) }}{% endif %}<span class="rel">{{ l.kind|replace('_', ' ') }}{{ ' (from)' if l.direction == 'in' }}</span></a></li>{% endfor %}</ul>
+      <h2>{{ t('c.links') }}</h2>
+      <ul class="links">{% for l in links %}<li><a href="/ui/p/{{ project }}/documents/{{ l.id }}"><span class="id">{{ l.id|ref(l.type) }}</span>{% if l.status %}{{ ui.st(l.status, sm=true) }}{% endif %}<span class="rel">{{ l.kind|replace('_', ' ') }}{{ t('doc.from') if l.direction == 'in' }}</span></a></li>{% endfor %}</ul>
     </section>
     {% endif %}
     <section>
-      <h2>Versions</h2>
-      <p class="footnote">Version {{ doc.version }}{% if doc.version > 1 %} · updated {{ doc.updated_at|ago }}{% endif %} · created {{ doc.created_at|when }}</p>
+      <h2>{{ t('doc.versions') }}</h2>
+      <p class="footnote">{{ t('doc.version', n=doc.version) }}{% if doc.version > 1 %}{{ t('doc.updated', ago=doc.updated_at|ago) }}{% endif %}{{ t('doc.created', when=doc.created_at|when) }}</p>
     </section>
   </aside>
 </div>

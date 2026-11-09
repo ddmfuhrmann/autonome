@@ -38,7 +38,7 @@
       <summary class="btn btn--danger">{{ a.label }}…</summary>
       <div class="confirm__panel">
         <h4>{{ a.label }} {{ doc|ref }}?</h4>
-        <p class="muted">{{ a.effect }} This can’t be undone.</p>
+        <p class="muted">{{ a.effect }} {{ t('ui.cant_undo') }}</p>
         <form class="btn-group" method="post" action="/ui/p/{{ project }}/documents/{{ doc.id }}/transition">
           {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
           <button class="btn btn--danger-solid" name="to" value="{{ a.to }}" type="submit">{{ a.label }}</button>
@@ -61,7 +61,7 @@
     {% for kind, n, line in f.rows %}<tr class="{{ kind }}"><td class="n">{{ n }}</td><td class="m">{{ '+' if kind == 'add' else ('−' if kind == 'del' else '') }}</td><td>{{ line }}</td></tr>{% endfor %}
   </table></div>
   {% else %}
-  <details><summary class="muted" style="padding: 8px 12px; cursor: pointer; font-size: 12px">Show {{ f.rows|length }} lines</summary>
+  <details><summary class="muted" style="padding: 8px 12px; cursor: pointer; font-size: 12px">{{ t('ui.show_lines', n=f.rows|length) }}</summary>
   <div class="diff__body"><table>
     {% for kind, n, line in f.rows %}<tr class="{{ kind }}"><td class="n">{{ n }}</td><td class="m">{{ '+' if kind == 'add' else ('−' if kind == 'del' else '') }}</td><td>{{ line }}</td></tr>{% endfor %}
   </table></div></details>
@@ -95,19 +95,19 @@
 {% endmacro %}
 
 {# The queue's pause: who, when and why, with Resume (the human's); without a pause, the Pause form. #}
-{% macro resume_button(project, text='Resume') %}
-<form method="post" action="/ui/p/{{ project }}/queue/resume"><button class="btn btn--approve" type="submit">{{ text }}</button></form>
+{% macro resume_button(project, text=none) %}
+<form method="post" action="/ui/p/{{ project }}/queue/resume"><button class="btn btn--approve" type="submit">{{ text or t('ui.resume') }}</button></form>
 {% endmacro %}
 
 {% macro pause_banner(project, paused) %}
-<div class="callout callout--hold" role="status"><div><strong>Queue paused</strong> by {{ paused.by }} · {{ paused.at|when }}{% if paused.reason %} · {{ paused.reason }}{% endif %}.
-  The runner takes no new task; paused tasks continue in the same session after Resume.</div>{{ resume_button(project) }}</div>
+<div class="callout callout--hold" role="status"><div><strong>{{ t('ui.queue_paused') }}</strong> {{ t('ui.paused_by', by=paused.by) }} · {{ paused.at|when }}{% if paused.reason %} · {{ paused.reason }}{% endif %}.
+  {{ t('ui.paused_note') }}</div>{{ resume_button(project) }}</div>
 {% endmacro %}
 
 {% macro pause_form(project) %}
 <form class="btn-group" method="post" action="/ui/p/{{ project }}/queue/pause">
-  <input type="text" name="reason" maxlength="500" placeholder="Why pause? (optional)" aria-label="Reason to pause the queue">
-  <button class="btn" type="submit">Pause</button>
+  <input type="text" name="reason" maxlength="500" placeholder="{{ t('ui.pause_placeholder') }}" aria-label="{{ t('ui.pause_aria') }}">
+  <button class="btn" type="submit">{{ t('ui.pause') }}</button>
 </form>
 {% endmacro %}
 
@@ -119,7 +119,7 @@
   <summary class="btn btn--danger">{{ a.label }}…</summary>
   <div class="confirm__panel">
     <h4>{{ a.label }} {{ doc|ref }}?</h4>
-    <p class="muted">{{ a.effect }} This can’t be undone.</p>
+    <p class="muted">{{ a.effect }} {{ t('ui.cant_undo') }}</p>
     <form class="btn-group" method="post" action="/ui/p/{{ project }}/documents/{{ doc.id }}/transition">
       <button class="btn btn--danger-solid" name="to" value="{{ a.to }}" type="submit">{{ a.label }}</button>
     </form>
