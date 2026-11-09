@@ -355,6 +355,8 @@ async def approvals_list(project: str) -> list[dict]:
                     "url": f"{services.settings.public_url}/ui/p/{project}/documents/{d['id']}"}
             if d["type"] == "decision" and d["status"] == "proposed":
                 item["options"] = cards.reject_options(d)
+            elif i["kind"] == "after_merge":
+                item["options"] = cards.fix_options(d)
             out.append(item)
     return out
 
@@ -367,8 +369,9 @@ async def approval_resolve(
     ctx: Context,
     reason: Annotated[str, Field(description="for an after-merge review fix: what to fix; it becomes the fix task's spec")] = "",
     note: Annotated[str, Field(description="why you recommend it, shown to the human as your words")] = "",
-    option: Annotated[str, Field(description="rejecting a decision: the id of one of its `options` from approvals_list "
-                                             "(what should hold instead); with 'other', `reason` is the text")] = "",
+    option: Annotated[str, Field(description="rejecting a decision or asking for a fix: the id of one of its `options` from "
+                                             "approvals_list (what should hold, or what the fix proves); with 'other', "
+                                             "`reason` is the text")] = "",
 ) -> dict:
     """Resolve one waiting item, only with the human's yes: the item and the chosen action go to the
     person through their client (MCP elicitation), and the agent cannot answer it. Discuss it with
@@ -391,8 +394,15 @@ async def approval_resolve(
                 cards.chosen_acceptance(doc, option, reason)
             except cards.BadOption as e:
                 return {"error": str(e)}
-        if action == "fix" and not reason.strip():
-            return {"error": "a fix needs a reason: it becomes the fix task's instruction"}
+        fix_chosen = None
+        if action == "fix":
+            try:
+                fix_chosen = cards.fix_request(doc, option, reason, lang=lang)
+            except cards.BadOption as e:
+                return {"error": str(e)}
+            if not fix_chosen and not reason.strip():
+                return {"error": i18n.t("card.fix_need_reason", lang)}
+            reason = fix_chosen[0] if fix_chosen else reason
         title = doc["body"].get("title") or doc["type"]
         question = (f"{web.question(doc, lang) or i18n.t('mcp.resolve_default', lang)}\n\n"
                     f"#{doc_id} {title} ({doc['type']}, {doc['status']})\n\n"
@@ -409,7 +419,7 @@ async def approval_resolve(
                 await plans.after_merge_reviewed(conn, indexer, doc_id)
                 return {"status": "reviewed", "human": "approved", "url": link}
             if action == "fix":
-                fix = await plans.after_merge_fix(conn, indexer, doc_id, reason)
+                fix = await plans.after_merge_fix(conn, indexer, doc_id, reason, fix_chosen[1] if fix_chosen else None)
                 return {"status": "fix queued", "fix_task_id": fix["task_id"], "human": "approved", "url": link}
             return {"status": await web.decide(conn, indexer, doc, action, option, reason), "human": "approved", "url": link}
         except rules.Forbidden as e:

@@ -596,8 +596,10 @@ async def after_merge_reviewed(conn: AsyncConnection, indexer: store.Indexer, ta
     return {"status": "reviewed"}
 
 
-async def after_merge_fix(conn: AsyncConnection, indexer: store.Indexer, task_id: int, reason: str) -> dict:
-    """Human-only. Review forward: what needs fixing in merged work becomes a new task, never a block."""
+async def after_merge_fix(conn: AsyncConnection, indexer: store.Indexer, task_id: int, reason: str,
+                          acceptance: list[str] | None = None) -> dict:
+    """Human-only. Review forward: what needs fixing in merged work becomes a new task, never a block.
+    The acceptance of the fix task is the chosen option's, when there is one."""
     reason = reason.strip()
     if not reason:
         raise rules.Forbidden("say what needs fixing: it becomes the fix task's instruction")
@@ -609,7 +611,8 @@ async def after_merge_fix(conn: AsyncConnection, indexer: store.Indexer, task_id
                 + (f", merged as {commit[:10]}" if commit else "") + f":\n\n{reason}\n\n"
                 f"The original task, for context: {b.get('spec', '')}")
         fix = await store.enqueue_task(conn, indexer, task["project"], title=f"Fix: {b['title']}", spec=spec,
-                                       feature=task["feature"], layers=task["layers"], source=f"after_merge:{task_id}")
+                                       feature=task["feature"], layers=task["layers"], source=f"after_merge:{task_id}",
+                                       acceptance=acceptance or [])
         await store.add_version(conn, indexer, task_id, {**b, "after_merge_review": {
             "status": "fix", "at": _now(), "reason": reason, "fix_task_id": fix["task_id"]}})
     return {"status": "fix", **fix}

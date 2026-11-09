@@ -75,6 +75,47 @@ def chosen_acceptance(doc: dict, option: str | None, note: str = "") -> list[str
     return [match["text"]]
 
 
+def review_card(task: dict, lang: str = i18n.DEFAULT) -> dict:
+    """The card of a review after merge: what the merged task did, what it asked and what each button does."""
+    body = task.get("body") or {}
+    summary = " ".join(str(body.get("summary") or body.get("spec") or "").split())
+    return {
+        "fez": body.get("title") or "",
+        "resumo": summary if len(summary) <= 400 else summary[:399] + "…",
+        "pedia": [str(a) for a in body.get("acceptance") or []],
+        "efeitos": [{"label": i18n.t("mcp.review.reviewed", lang), "text": i18n.t("mcp.review.reviewed_effect", lang)},
+                    {"label": i18n.t("mcp.review.fix", lang), "text": i18n.t("card.effect_fix", lang)}],
+    }
+
+
+def fix_options(task: dict, extra: list[dict] | tuple = ()) -> list[dict]:
+    """What the fix task could prove, to ask for a fix with: each acceptance item of the merged task, then the
+    extra sources (dicts with text and source, e.g. risks), then "other" (free text). Ids are 1, 2, ... then "other"."""
+    items = [(str(a), "acceptance") for a in (task.get("body") or {}).get("acceptance") or []]
+    items += [(str(e["text"]), str(e.get("source") or "extra")) for e in extra]
+    out = [{"id": str(i), "text": text, "source": source} for i, (text, source) in enumerate(items, start=1)]
+    return out + [{"id": OTHER, "text": "", "source": OTHER}]
+
+
+def fix_request(task: dict, option: str | None, note: str = "", extra: list[dict] | tuple = (),
+                lang: str = i18n.DEFAULT) -> tuple[str, list[str]] | None:
+    """The reason and the acceptance of the fix task for the chosen option; None when no option was chosen (the
+    free-text reason alone is the instruction). A note written next to a listed option is kept in the reason.
+    Raises BadOption for an id that is not an option and for "other" without text."""
+    option = (option or "").strip()
+    if not option:
+        return None
+    match = next((o for o in fix_options(task, extra) if o["id"] == option), None)
+    if not match:
+        raise BadOption(i18n.t("card.fix_bad_option", lang, option=option, id=task.get("id")))
+    note = note.strip()
+    text = note if match["id"] == OTHER else match["text"]
+    if not text:
+        raise BadOption(i18n.t("card.fix_other_empty", lang))
+    reason = text if match["id"] == OTHER or not note else f"{text}\n\n{note}"
+    return reason, [f"a test proves: {text}", "the feature's gate passes"]
+
+
 def decision_card(doc: dict, reject_at: float | None = None, lang: str = i18n.DEFAULT) -> dict:
     """The card of a decision: what was done and why, what the task and plan asked, why the triage sent it
     here, what each button does and the verdict. Without a triage history only the first and the effects."""

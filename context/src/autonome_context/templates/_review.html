@@ -1,0 +1,28 @@
+{# The review after merge: the card (what was done, what was asked, what each button does) and the form to ask for a fix. #}
+{% macro card(c) %}
+<section>
+  <h3>{{ t('card.did') }}</h3>
+  <div class="prose prose--sm">{{ c.fez|mdi }}{% if c.resumo %}<p class="muted">{{ c.resumo }}</p>{% endif %}</div>
+  {% if c.pedia %}
+  <h3>{{ t('card.asked') }}</h3>
+  <ul>{% for a in c.pedia %}<li>{{ a|mdi }}</li>{% endfor %}</ul>
+  {% endif %}
+  <h3>{{ t('card.effects') }}</h3>
+  <dl class="kv">{% for e in c.efeitos %}<dt>{{ e.label }}</dt><dd>{{ e.text }}</dd>{% endfor %}</dl>
+</section>
+{% endmacro %}
+
+{% macro fix_form(project, d, opts, here) %}
+<form class="stack stack--sm" method="post" action="/ui/p/{{ project }}/documents/{{ d.id }}/after-merge-review">
+  <input type="hidden" name="next" value="{{ here }}">
+  <h4>{{ t('card.fix_title') }}</h4>
+  {% for o in opts %}
+  <label>
+    <input type="radio" name="option" value="{{ o.id }}"{{ ' checked' if loop.first }}>
+    {% if o.id == 'other' %}{{ t('card.reject_other') }}{% else %}{{ t('card.fix_preview', title=d.body.title, option=o.text) }}{% endif %}
+  </label>
+  {% endfor %}
+  <textarea name="reason" rows="3" placeholder="{{ t('card.fix_other_hint') }}"></textarea>
+  <button class="btn btn--primary" name="verdict" value="fix" type="submit">{{ t('appr.queue_fix') }}</button>
+</form>
+{% endmacro %}

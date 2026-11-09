@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
+{% import "_review.html" as rv with context %}
 {% block title %}{{ t('nav.approvals') }}{% endblock %}
 {% block main %}
 {# What each item is, in one meta line: type and ref, feature, and the one fact that explains why it is here. #}
@@ -75,6 +76,7 @@
       <p class="footnote">{{ t('c.tasks_n', n=item.tasks_count if item.tasks_count is defined else d.body.tasks|length) }}{% if d.body.gates %} · {{ t('appr.adds_gates', names=d.body.gates|map(attribute='name')|join(', ')) }}{% endif %}{% if d.body.conventions %} · {{ t('appr.adds_conventions', names=d.body.conventions|map(attribute='title')|join(', ')) }}{% endif %}</p>
     {% elif item.kind == 'after_merge' %}{% set run = (d.body.runs or [none])[-1] %}
       {% set ends = (d.body.after_merge_review or {}).loose_ends or [] %}
+      {{ rv.card(item.card) }}
       <p><strong>{{ t('appr.am_label') }}</strong> {{ t('appr.am_feature', feature=d.feature) }}</p>
       {% if run and run.merged_sha %}<p class="muted" style="font-size: 13px">{{ t('appr.look_a') }} <span class="mono">git show {{ run.merged_sha[:10] }}</span></p>{% endif %}
       {% if item.gates %}<ul class="gates">{% for g in item.gates %}<li>{{ ui.st('passed' if g.passed else 'failed', sm=true) }}{{ g.gate }}</li>{% endfor %}</ul>{% endif %}
@@ -88,9 +90,7 @@
         <form method="post" action="/ui/p/{{ project }}/documents/{{ d.id }}/after-merge-review"><input type="hidden" name="next" value="{{ here }}"><button class="btn btn--approve" name="verdict" value="reviewed" type="submit">{{ t('mcp.review.reviewed') }}</button></form>
         <details class="confirm"><summary class="btn">{{ t('mcp.review.fix') }}…</summary>
           <div class="confirm__panel"><h4>{{ t('appr.fix_what', ref=d|ref) }}</h4>
-            <form class="stack stack--sm" method="post" action="/ui/p/{{ project }}/documents/{{ d.id }}/after-merge-review"><input type="hidden" name="next" value="{{ here }}">
-              <textarea name="reason" rows="4" required placeholder="{{ t('appr.fix_placeholder') }}"></textarea>
-              <button class="btn btn--primary" name="verdict" value="fix" type="submit">{{ t('appr.queue_fix') }}</button></form></div>
+            {{ rv.fix_form(project, d, item.fix_options, here) }}</div>
         </details>
       </div>
     {% elif d.type == 'decision' %}

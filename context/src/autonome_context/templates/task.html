@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
+{% import "_review.html" as rv with context %}
 {% block title %}{{ doc|ref }}{% endblock %}
 {% block crumbs %}{% if plan %}<a href="/ui/p/{{ project }}/documents/{{ plan.id }}">{{ plan|ref }}</a><span class="sep">/</span>{% endif %}<span aria-current="page">{{ doc|ref }}</span>{% endblock %}
 {% block topbar %}{% if doc.status in ('pending', 'running') %}<span class="live" aria-live="polite">{{ t('c.live') }}</span>{% endif %}{% endblock %}
@@ -53,6 +54,9 @@
 {% if doc.status == 'paused' %}
 <div class="callout callout--hold"><div><strong>{{ t('task.paused_head') }}</strong> {{ t('task.paused_session') }}{% if last and last.worktree %} {{ t('task.and_the_worktree') }} <span class="mono">{{ last.worktree }}</span>{% endif %} {{ t('task.paused_kept') }} {% if side.paused %}{{ t('task.paused_resume') }}{% else %}{{ t('task.paused_resumed') }}{% endif %}</div>
   {% if side.paused %}{{ ui.resume_button(project) }}{% endif %}</div>
+{% endif %}
+{% if review_card %}
+<section id="review-card">{{ rv.card(review_card) }}{{ rv.fix_form(project, doc, fix_options, request.url.path) }}</section>
 {% endif %}
 {{ ui.decision(project, doc, actions) }}
 

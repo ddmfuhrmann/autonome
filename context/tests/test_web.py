@@ -778,3 +778,56 @@ def test_export_gives_the_living_doc_alone_as_one_html_file(client, project, run
 def test_export_of_a_feature_without_doc_is_404(client, project, run_db):
     run_db(lambda conn: add_feature(conn, project, "empty"))
     assert client.get(f"/ui/p/{project}/features/empty/export").status_code == 404
+
+
+def test_the_review_after_merge_shows_its_card_and_a_fix_option_becomes_acceptance(client, project, run_db, indexer):
+    async def go(conn):
+        await add_feature(conn, project, "wallet")
+        async with conn.transaction():
+            await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": "review_after_merge: {features: [wallet*]}\n"})
+        plan_id = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
+            title="Wallet", goal="g", tasks=[TaskSpec(title="Debit", spec="debit the wallet",
+                                                      acceptance=["balance drops", "overdraft is refused"])]))
+        [task] = await plans.approve(conn, indexer, plan_id)
+        await conn.commit()
+        return task
+    task = run_db(go)
+    client.post(f"/api/tasks/{task}/transition", json={"to": "running"})
+    client.post(f"/api/tasks/{task}/transition", json={"to": "done", "run": {"outcome": "merged", "merged_sha": "a3f9c1e0"}})
+
+    page = client.get(f"/ui/p/{project}/approvals?kind=after_merge").text
+    for text in ("What was done", "What the plan asked", "What each button does", "balance drops", "overdraft is refused",
+                 "Opens a fix task"):
+        assert text in page
+    assert page.index("What was done") < page.index("git show a3f9c1e0")
+    assert 'name="option" value="2"' in page and 'name="option" value="other"' in page
+    assert "What was done" in client.get(f"/ui/p/{project}/documents/{task}").text
+
+    url = f"/ui/p/{project}/documents/{task}/after-merge-review"
+    r = client.post(url, data={"verdict": "fix", "option": "other", "reason": "  "}, headers=FETCH)
+    assert r.status_code == 400 and "needs a text" in r.json()["error"]
+    assert not [t for t in run_db(lambda c: store.list_documents(c, project, type="task")) if t["body"]["title"].startswith("Fix:")]
+    r = client.post(url, data={"verdict": "fix", "option": "1"}, headers=FETCH)
+    assert r.status_code == 200 and "fix queued" in r.json()["notice"]
+    [fix] = [t for t in run_db(lambda c: store.list_documents(c, project, type="task")) if t["body"]["title"].startswith("Fix:")]
+    assert fix["body"]["acceptance"] == ["a test proves: balance drops", "the feature's gate passes"]
+
+
+def test_a_note_written_with_a_listed_fix_option_is_kept_in_the_fix_spec(client, project, run_db, indexer):
+    async def go(conn):
+        await add_feature(conn, project, "wallet")
+        async with conn.transaction():
+            await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": "review_after_merge: {features: [wallet*]}\n"})
+        plan_id = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
+            title="Wallet", goal="g", tasks=[TaskSpec(title="Debit", spec="debit", acceptance=["balance drops"])]))
+        [task] = await plans.approve(conn, indexer, plan_id)
+        await conn.commit()
+        return task
+    task = run_db(go)
+    client.post(f"/api/tasks/{task}/transition", json={"to": "running"})
+    client.post(f"/api/tasks/{task}/transition", json={"to": "done", "run": {"outcome": "merged", "merged_sha": "a3f9c1e0"}})
+    r = client.post(f"/ui/p/{project}/documents/{task}/after-merge-review",
+                    data={"verdict": "fix", "option": "1", "reason": "only when the wallet is frozen"}, headers=FETCH)
+    assert r.status_code == 200
+    [fix] = [t for t in run_db(lambda c: store.list_documents(c, project, type="task")) if t["body"]["title"].startswith("Fix:")]
+    assert "balance drops" in fix["body"]["spec"] and "only when the wallet is frozen" in fix["body"]["spec"]

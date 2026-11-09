@@ -160,3 +160,25 @@ def test_rejecting_a_decision_with_an_option_in_the_session(server, project, run
     assert result["status"] == "rejected"
     [undo] = [t for t in run_db(lambda c: store.list_documents(c, project, type="task")) if t["body"]["title"].startswith("Undo:")]
     assert undo["body"]["acceptance"] == ["a two", "the feature's gate passes"]
+
+
+def test_asking_for_a_fix_with_an_option_in_the_session(server, project, run_db, indexer):
+    async def go(conn):
+        await add_feature(conn, project, "links")
+        t = await store.create_document(conn, indexer, project=project, type="task", status="done", feature="links", body={
+            "title": "Routes", "spec": "add the routes", "acceptance": ["redirects work", "codes are unique"],
+            "after_merge_review": {"status": "pending"}})
+        await conn.commit()
+        return t
+    t = run_db(go)
+    items, _ = call(server, "approvals_list", {"project": project}, None)
+    [item] = [i for i in (items if isinstance(items, list) else [items]) if i["id"] == t]
+    assert [o["text"] for o in item["options"]] == ["redirects work", "codes are unique", ""]
+    args = {"project": project, "doc_id": t, "action": "fix"}
+    empty, asked = call(server, "approval_resolve", {**args, "option": "other"}, "accept")
+    assert "needs a text" in empty["error"] and not asked
+    assert not [x for x in run_db(lambda c: store.list_documents(c, project, type="task")) if x["body"]["title"].startswith("Fix:")]
+    result, _ = call(server, "approval_resolve", {**args, "option": "1"}, "accept")
+    assert result["status"] == "fix queued"
+    [fix] = [x for x in run_db(lambda c: store.list_documents(c, project, type="task")) if x["body"]["title"].startswith("Fix:")]
+    assert fix["body"]["acceptance"] == ["a test proves: redirects work", "the feature's gate passes"]

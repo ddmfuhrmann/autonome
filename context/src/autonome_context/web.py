@@ -730,6 +730,8 @@ async def document_page(request: Request) -> Response:
         if doc["type"] == "decision":
             ctx["card"] = cards.decision_card(doc, cfg.triage.reject_at if cfg and cfg.triage else None, lang)
             ctx["reject_options"] = cards.reject_options(doc) if doc["status"] == "proposed" else []
+        if doc["type"] == "task" and (doc["body"].get("after_merge_review") or {}).get("status") == "pending":
+            ctx["review_card"], ctx["fix_options"] = cards.review_card(doc, lang), cards.fix_options(doc)
         if doc["type"] == "wave":
             return await render(request, "wave.html", **ctx, **await _wave(conn, doc))
         if doc["type"] == "plan":
@@ -1362,6 +1364,7 @@ async def approvals_page(request: Request) -> Response:
                 item["last"] = (doc["body"].get("runs") or [None])[-1]
                 if item["kind"] == "after_merge":
                     item["gates"] = await store.last_gate_results(conn, doc["id"])
+                    item["card"], item["fix_options"] = cards.review_card(doc, lang), cards.fix_options(doc)
                 if doc["status"] == "blocked":
                     item["failed_gate"] = next((g for g in await store.gate_runs(conn, task_id=doc["id"], limit=50)
                                                 if not g["passed"]), None)
@@ -1400,11 +1403,15 @@ async def after_merge(request: Request) -> Response:
                 await plans.after_merge_reviewed(conn, indexer, doc_id)
                 notice = f"#{doc_id}: looks right"
             elif verdict == "fix":
-                fix = await plans.after_merge_fix(conn, indexer, doc_id, reason)
+                lang = i18n.lang_of(await _gate_config(conn, project))
+                chosen = cards.fix_request(doc, str(form.get("option") or ""), reason, lang=lang)
+                fix = await plans.after_merge_fix(conn, indexer, doc_id, *(chosen or (reason, None)))
                 notice = f"#{doc_id}: fix queued as #{fix['task_id']}" + (
                     " (approve the maintenance plan once for it to play)" if fix.get("plan_status") == "draft" else "")
             else:
                 return answer({"error": "the review did not reach the context (no verdict was sent)"}, 400)
+    except cards.BadOption as e:
+        return answer({"error": str(e)}, 400)
     except rules.Forbidden as e:
         return answer({"error": str(e)}, 409)
     except Exception as e:
