@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import type { consult } from "./agents.js";
 import type { Triage } from "./context.js";
-import { type Answers, haiku, jev, judge, judgeRevision, judgeSatisfied, judgeRuleChange, judgeTaskRevision, pingJev, QUESTIONS, REPEATS_QUESTION, REVISION_QUESTIONS, RULE_QUESTIONS, SATISFIED_QUESTIONS, SCREEN_QUESTION, screen, screenHaiku, screenJev, verdict } from "./triage.js";
+import { type Answers, haiku, jev, judge, perRuleQuestions, judgeRevision, judgeSatisfied, judgeRuleChange, judgeTaskRevision, pingJev, QUESTIONS, REPEATS_QUESTION, REVISION_QUESTIONS, RULE_QUESTIONS, SATISFIED_QUESTIONS, SCREEN_QUESTION, screen, screenHaiku, screenJev, verdict } from "./triage.js";
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -370,4 +370,62 @@ test("a rule change is judged by Jev on its three questions: hold at reject_at, 
   await assert.rejects(judgeRuleChange(state, cfg, undefined), /key/);
   await assert.rejects(judgeRuleChange(state, { ...cfg, model: "haiku" }, "k"), /haiku/);
   await assert.rejects(judgeRuleChange(state, cfg, "k", async () => ({ weakens_rule: 0.1 })), /silences_failure/);
+});
+
+const ruleState = {
+  deviation: { title: "d" },
+  task: { title: "t", acceptance: ["a one", "a two", "a three"] },
+  plan: { out_of_scope: ["no cache"] },
+  conventions: [{ id: 7, title: "Layers", rule: "no sql in routes" }],
+};
+
+test("per_rule asks one contradicts question per acceptance item, out-of-scope item and convention, and uses the highest", async () => {
+  const { contradicts: _, ...rest } = ans({});
+  const calls = fakeJev({ ...rest, contradicts_acceptance_1: 0.1, contradicts_acceptance_2: 0.8, contradicts_acceptance_3: 0.3,
+    contradicts_out_of_scope_1: 0.2, contradicts_convention_7: 0.4 });
+  const got = await jev(ruleState, "k", "per_rule");
+  const sent = Object.keys(calls[0].body.questions);
+  assert.equal(sent.filter((n) => n.startsWith("contradicts_acceptance_")).length, 3);
+  assert.ok(sent.includes("contradicts_out_of_scope_1") && sent.includes("contradicts_convention_7"));
+  assert.ok(!sent.includes("contradicts"));
+  assert.match(calls[0].body.questions.contradicts_acceptance_2.instructions, /a two/);
+  assert.equal(got.contradicts, 0.8);
+  assert.equal((got as Record<string, unknown>).contradicts_acceptance_2, 0.8);
+  assert.equal(verdict(got, 0.7), "reject");
+});
+
+test("grouped still sends the single contradicts question", async () => {
+  const calls = fakeJev(ans({}));
+  await jev(ruleState, "k");
+  assert.ok(Object.keys(calls[0].body.questions).includes("contradicts"));
+  assert.ok(!Object.keys(calls[0].body.questions).some((n) => n.startsWith("contradicts_")));
+});
+
+test("per_rule: a missing answer for any question sent throws, from jev and from haiku", async () => {
+  const { contradicts: _, ...rest } = ans({});
+  fakeJev({ ...rest, contradicts_acceptance_1: 0, contradicts_acceptance_2: 0, contradicts_out_of_scope_1: 0, contradicts_convention_7: 0 });
+  await assert.rejects(jev(ruleState, "k", "per_rule"), /contradicts_acceptance_3/);
+  await assert.rejects(haiku(ruleState, askHaiku({ answers: { ...rest, contradicts_acceptance_1: 0 } }), "low", undefined, "per_rule"),
+    /contradicts_acceptance_2/);
+});
+
+test("per_rule with 30 items sends 20 and lists the rest in skipped", async () => {
+  const many = { task: { acceptance: Array.from({ length: 30 }, (_, i) => `a${i}`) } };
+  const { contradicts: _, ...rest } = ans({});
+  const every = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`contradicts_acceptance_${i + 1}`, 0.1]));
+  const calls = fakeJev({ ...rest, ...every });
+  const got = await jev(many, "k", "per_rule");
+  assert.equal(Object.keys(calls[0].body.questions).filter((n) => n.startsWith("contradicts_")).length, 20);
+  assert.equal(got.skipped?.length, 10);
+  assert.equal(got.skipped?.[0], "contradicts_acceptance_21");
+  const j = await judge(many, cfg, { jev: async () => got });
+  assert.equal(j.skipped?.length, 10);
+  assert.ok(!("skipped" in j.answers));
+});
+
+test("per_rule: a convention without an id, or two with the same id, throws instead of colliding", () => {
+  assert.throws(() => perRuleQuestions({ conventions: [{ title: "No id", rule: "r" }] }), /no id/);
+  assert.throws(() => perRuleQuestions({ conventions: [{ id: 7, title: "A" }, { id: 7, title: "B" }] }), /share the name "contradicts_convention_7"/);
+  const names = perRuleQuestions({ conventions: [{ id: 7, title: "A" }, { id: 9, title: "B" }] }).questions.map((q) => q.name);
+  assert.deepEqual(names, ["contradicts_convention_7", "contradicts_convention_9"]);
 });

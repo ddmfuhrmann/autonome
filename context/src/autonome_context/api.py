@@ -401,6 +401,8 @@ class TriageVerdict(BaseModel):
     # How much the deviation repeats a choice the human made on the feature (`human_choice_of` is that decision)
     repeats_human_choice: float | None = Field(default=None, ge=0, le=1)
     human_choice_of: int | None = None
+    # Per-rule questions left out because the state had more than the cap (their names)
+    skipped: list[str] | None = None
 
 
 async def post_triage(request: Request) -> JSONResponse:
@@ -602,7 +604,8 @@ async def _triage_state(conn, d: dict, task: dict | None) -> dict:
                                for f in findings]
     convs = await store.conventions_for(conn, d["project"], d["layers"])
     if convs:
-        state["conventions"] = [{"title": c["body"].get("title"), "rule": c["body"].get("rule")} for c in convs]
+        state["conventions"] = [{"id": c["id"], "title": c["body"].get("title"), "rule": c["body"].get("rule")}
+                               for c in convs]
     if choices := await _human_choices(conn, d):
         state["human_choices"] = choices
     return state

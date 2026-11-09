@@ -165,6 +165,7 @@ triage:
   reject_at: 0.7      # score at which a deviation is rejected (0 < x <= 1)
   max_rounds: 2       # at the last round a rejection leaves the decision proposed, marked exhausted
   raise_at:           # score at which a finding the acceptance requires rises to high; empty: reject_at; off: never
+  questions: grouped  # grouped | per_rule: per_rule asks Jev one question per rule (see below)
 
 # Optional: scheduled checks that queue maintenance tasks (run `autonome schedules` from cron).
 schedules:
@@ -277,6 +278,7 @@ conventions and gates instead.
 | `reject_at` | `0.7` | score at which a deviation is rejected, `0 < x <= 1`; thresholds are a rule you edit |
 | `max_rounds` | `2` | rounds before a rejected deviation stays proposed (each earlier rejection queues an undo task) |
 | `raise_at` | (`reject_at`) | score at which a medium or low finding the task's acceptance requires rises to high and sends the implementer back, `0 < x <= 1`, or `off` to never raise; higher means fewer retries |
+| `questions` | `grouped` | `grouped`: one `contradicts` question for the whole state. `per_rule`: one question per acceptance item (`contradicts_acceptance_<i>`), out-of-scope item (`contradicts_out_of_scope_<i>`) and convention of the task's layers (`contradicts_convention_<id>`), at most 20 (the rest is recorded as `skipped`); `contradicts` is then the highest of them and the recorded answers keep the per-rule names. Turn it on only if it does better on `autonome bench` |
 
 - **Screening**: every accepted decision made since the triage was turned on is screened first, with
   one question, `is_deviation`. At or above `reject_at` it is reopened as a proposed deviation and

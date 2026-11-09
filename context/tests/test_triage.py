@@ -429,7 +429,9 @@ def test_state_of_a_deviation_with_a_plan_has_every_field(client, project, run_d
     assert s["deviation"] == {"title": "Dict", "decision": "faster"}
     assert s["task"] == {"title": "Task Dict", "spec": "do it", "acceptance": ["works"]}
     assert s["plan"] == {"goal": "Short links", "out_of_scope": ["analytics"]}
-    assert s["conventions"] == [{"title": "Models", "rule": "use response models"}]
+    [conv] = run_db(lambda conn: store.list_documents(conn, project, type="convention"))
+    # the id is what names the per-rule question (contradicts_convention_<id>)
+    assert s["conventions"] == [{"id": conv["id"], "title": "Models", "rule": "use response models"}]
     assert sorted((g["name"], g["passed"]) for g in s["gates"]) == [("pytest", True), ("ruff", True)]
     assert s["review"] == [{"severity": "medium", "kind": "style", "issue": "naming"}]
 
@@ -1006,3 +1008,10 @@ def test_a_rejected_decision_shows_no_reject_form(client, project, run_db, index
     with_acceptance(run_db, indexer, d, ["alpha"])
     client.post(f"/ui/p/{project}/documents/{d}/transition", data={"to": "rejected"}, headers=FETCH)
     assert 'name="option"' not in client.get(f"/ui/p/{project}/documents/{d}").text
+
+
+def test_triage_questions_default_to_grouped_and_accept_per_rule():
+    assert Triage().questions == "grouped"
+    assert Triage(questions="per_rule").questions == "per_rule"
+    with pytest.raises(ValidationError):
+        Triage(questions="each")

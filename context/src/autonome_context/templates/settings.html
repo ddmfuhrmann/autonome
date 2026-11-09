@@ -216,6 +216,7 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
     {{ field('triage-reject_at', 'triage.reject_at', 'number') }}
     {{ field('triage-max_rounds', 'triage.max_rounds', 'number') }}
     {{ field('triage-raise_at', 'triage.raise_at', 'text') }}
+    {{ field('triage-questions', 'triage.questions', 'select', ('grouped', 'per_rule')) }}
   </section>
 
   <section class="ssec{{ sec('Smoke test') }}" id="smoke-test">

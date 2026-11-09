@@ -61,3 +61,9 @@ def test_the_revision_verdict_body_passes_the_endpoint_model():
     v = RevisionVerdict.model_validate(CONTRACT["revision_verdict"]["body"])
     assert json.loads(v.state) == CONTRACT["revision_verdict"]["item"]["state"]
     assert _JEV.fullmatch(v.model), "the endpoint refuses a model that is not a Jev"
+
+
+def test_the_per_rule_verdict_body_passes_the_endpoint_model():
+    v = TriageVerdict.model_validate(CONTRACT["triage_verdict_per_rule"]["body"])
+    assert v.skipped == ["contradicts_acceptance_21"]
+    assert "contradicts_acceptance_2" in v.answers

@@ -53,3 +53,8 @@ test("the revision verdict body matches the contract, state included", () => {
   const c = CONTRACT.revision_verdict;
   assert.deepEqual(revisionBody(c.item, c.judgment), c.body);
 });
+
+test("the per-rule verdict body matches the contract: one answer per rule and what the cap skipped", () => {
+  const c = CONTRACT.triage_verdict_per_rule;
+  assert.deepEqual(verdictBody(c.item, c.judgment), c.body);
+});

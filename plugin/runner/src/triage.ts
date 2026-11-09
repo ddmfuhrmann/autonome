@@ -62,12 +62,58 @@ export function repeatsHumanChoice(answers: Answers, rejectAt: number): boolean 
   return answers.repeats_human_choice !== undefined && answers.repeats_human_choice >= rejectAt;
 }
 
-/** The questions asked of a state: the repeat question only when it has human choices. */
-function questionNames(state: Record<string, unknown>): (QuestionName | typeof REPEATS_NAME)[] {
-  return hasHumanChoices(state) ? [...NAMES, REPEATS_NAME] : NAMES;
+export type QuestionMode = "grouped" | "per_rule";
+
+/** The most per-rule questions one judgment asks. */
+export const MAX_RULE_QUESTIONS = 20;
+
+interface Nou { name: string; question: string }
+
+const strings = (v: unknown): string[] => Array.isArray(v) ? v.map((x) => typeof x === "string" ? x : JSON.stringify(x)) : [];
+
+/** One `contradicts` question per rule the state carries: each acceptance item of the task, each item of the
+ * plan's out of scope, each convention of the task's layers (in this order). Past `MAX_RULE_QUESTIONS` the
+ * rest is left out and its question names are in `skipped`. */
+export function perRuleQuestions(state: Record<string, unknown>): { questions: Nou[]; skipped: string[] } {
+  const task = (state.task ?? {}) as Record<string, unknown>;
+  const plan = (state.plan ?? {}) as Record<string, unknown>;
+  const all: Nou[] = [
+    ...strings(task.acceptance).map((a, i) => ({ name: `contradicts_acceptance_${i + 1}`,
+      question: `The \`deviation\` goes against this acceptance criterion of the task: "${a}"` })),
+    ...strings(plan.out_of_scope).map((o, i) => ({ name: `contradicts_out_of_scope_${i + 1}`,
+      question: `The \`deviation\` does what the plan's out-of-scope rules out: "${o}"` })),
+    ...(Array.isArray(state.conventions) ? state.conventions as { id?: unknown; title?: unknown; rule?: unknown }[] : [])
+      .map((c) => {
+        if (!(typeof c.id === "number" && Number.isInteger(c.id))) {
+          throw new Error(`per-rule questions: a convention in the state has no id (${JSON.stringify(c.title)})`);
+        }
+        return { name: `contradicts_convention_${c.id}`,
+          question: `The \`deviation\` goes against this convention: "${String(c.title ?? "")}"${c.rule ? ` — ${String(c.rule)}` : ""}` };
+      }),
+  ];
+  const seen = new Set<string>();
+  for (const q of all) {
+    if (seen.has(q.name)) throw new Error(`per-rule questions: two rules share the name "${q.name}"`);
+    seen.add(q.name);
+  }
+  return { questions: all.slice(0, MAX_RULE_QUESTIONS), skipped: all.slice(MAX_RULE_QUESTIONS).map((q) => q.name) };
 }
 
-const questionText = (n: QuestionName | typeof REPEATS_NAME): string => n === REPEATS_NAME ? REPEATS_QUESTION : QUESTIONS[n];
+/** What is asked of a state: the repeat question only when it has human choices; in `per_rule` the
+ * `contradicts` question gives way to one per rule (kept when the state has no rule to name). */
+function asked(state: Record<string, unknown>, mode: QuestionMode = "grouped"): { nouls: Nou[]; rules: string[]; skipped: string[] } {
+  const { questions, skipped } = mode === "per_rule" ? perRuleQuestions(state) : { questions: [], skipped: [] };
+  const base = NAMES.filter((n) => !(questions.length && n === "contradicts")).map((name) => ({ name: name as string, question: QUESTIONS[name] }));
+  const repeats = hasHumanChoices(state) ? [{ name: REPEATS_NAME as string, question: REPEATS_QUESTION }] : [];
+  return { nouls: [...base, ...questions, ...repeats], rules: questions.map((q) => q.name), skipped };
+}
+
+/** The answers with `contradicts` as the highest of the per-rule ones, and what the cap left out. */
+function withContradicts(answers: Answers, rules: string[], skipped: string[]): Answers & { skipped?: string[] } {
+  const a = answers as unknown as Record<string, number>;
+  if (rules.length) a.contradicts = Math.max(...rules.map((r) => a[r]));
+  return skipped.length ? Object.assign(answers, { skipped }) : answers;
+}
 
 /** Throws unless every question asked has a number in 0..1. */
 function validated(raw: unknown, from: string, names: readonly string[] = NAMES): Answers {
@@ -81,7 +127,8 @@ function validated(raw: unknown, from: string, names: readonly string[] = NAMES)
   return Object.fromEntries(names.map((n) => [n, a[n] as number])) as Answers;
 }
 
-export type Backend = (state: Record<string, unknown>) => Promise<Answers>;
+/** `skipped`: the per-rule questions the cap left out. */
+export type Backend = (state: Record<string, unknown>) => Promise<Answers & { skipped?: string[] }>;
 
 // TypeSafe's System One API (docs.typesafe.ai, api.typesafe.ai/openapi.json): POST {model, state,
 // questions: {name: {type: "noul", instructions}}} → {model, answers: {name: {type, noul}}, usage}.
@@ -117,9 +164,11 @@ export async function pingJev(key: string): Promise<string> {
 }
 
 /** Jev answers every question in one request. The key is the caller's to find; this never reads it. */
-export async function jev(state: Record<string, unknown>, key: string): Promise<Answers> {
-  const names = questionNames(state);
-  return validated(await askJev(state, names.map((name) => ({ name, question: questionText(name) })), key), "jev", names);
+export async function jev(state: Record<string, unknown>, key: string, mode: QuestionMode = "grouped"):
+  Promise<Answers & { skipped?: string[] }> {
+  const { nouls, rules, skipped } = asked(state, mode);
+  const raw = await askJev(state, nouls, key);
+  return withContradicts(validated(raw, "jev", nouls.map((n) => n.name)), rules, skipped);
 }
 
 export const ADVISORY_QUESTION =
@@ -253,8 +302,10 @@ const haikuSchema = (names: readonly string[]) => ({
 
 /** `ask` is the Agent SDK session; tests inject a fake. */
 export async function haiku(state: Record<string, unknown>, ask: typeof consult = consult,
-  effort: Effort = "low", onCost?: (cost: number) => void): Promise<Answers> {
-  const names = questionNames(state);
+  effort: Effort = "low", onCost?: (cost: number) => void, mode: QuestionMode = "grouped"):
+  Promise<Answers & { skipped?: string[] }> {
+  const { nouls, rules, skipped } = asked(state, mode);
+  const names = nouls.map((n) => n.name);
   const { answer, cost } = await ask<{ answers?: unknown }>({
     cwd: process.cwd(),
     model: "haiku",
@@ -264,11 +315,11 @@ export async function haiku(state: Record<string, unknown>, ask: typeof consult 
     maxTurns: 3,
     prompt: [
       "State:", "```json", JSON.stringify(state, null, 2), "```", "",
-      "Statements:", ...names.map((n) => `- ${n}: ${questionText(n)}`),
+      "Statements:", ...nouls.map((n) => `- ${n.name}: ${n.question}`),
     ].join("\n"),
   });
   onCost?.(cost);
-  return validated(answer?.answers, "haiku", names);
+  return withContradicts(validated(answer?.answers, "haiku", names), rules, skipped);
 }
 
 export interface Judgment {
@@ -278,6 +329,8 @@ export interface Judgment {
   verdict: Verdict;
   /** The decision repeats a choice the human made: accepted as theirs, the other flags not judged. */
   humanChoice?: boolean;
+  /** Per-rule questions the cap left out. */
+  skipped?: string[];
 }
 
 /** What the screening asks: `is_deviation`, and `repeats_human_choice` when the state has human choices. */
@@ -473,9 +526,10 @@ export async function judge(state: Record<string, unknown>, cfg: Triage, backend
     const call = backends[backend];
     try {
       if (!call) throw new Error(`no ${backend} backend`);
-      const answers = await call(state);
-      const humanChoice = repeatsHumanChoice(answers, cfg.reject_at);
-      return { backend, model, answers, verdict: verdict(answers, cfg.reject_at), ...(humanChoice ? { humanChoice } : {}) };
+      const { skipped, ...answers } = await call(state);
+      const humanChoice = repeatsHumanChoice(answers as Answers, cfg.reject_at);
+      return { backend, model, answers: answers as Answers, verdict: verdict(answers as Answers, cfg.reject_at),
+        ...(humanChoice ? { humanChoice } : {}), ...(skipped?.length ? { skipped } : {}) };
     } catch (e) {
       console.error(`triage: ${model} failed:`, e);
       errors.push(`${model}: ${e instanceof Error ? e.message : String(e)}`);

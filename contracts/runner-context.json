@@ -12,6 +12,21 @@
       "verdict": "escalate", "round": 1
     }
   },
+  "triage_verdict_per_rule": {
+    "endpoint": "POST /api/decisions/{id}/triage",
+    "about": "With triage.questions per_rule the answers keep one name per rule (contradicts_acceptance_<i>, contradicts_out_of_scope_<i>, contradicts_convention_<id>) next to contradicts, their highest; skipped lists the questions the cap of 20 left out.",
+    "item": {"decision_id": 720, "round": 1, "state": {"deviation": {"title": "Keep ValueError", "decision": "The plan asks for it."}}},
+    "judgment": {"backend": "jev", "model": "jev-latest", "verdict": "reject", "skipped": ["contradicts_acceptance_21"],
+      "answers": {"drops_coverage": 0.1, "workaround": 0.2, "required_by_plan": 0.09, "narrower": 0.3, "rule_conflict": 0.1,
+        "contradicts_acceptance_1": 0.1, "contradicts_acceptance_2": 0.82, "contradicts_out_of_scope_1": 0.2, "contradicts_convention_7": 0.4, "contradicts": 0.82}},
+    "body": {
+      "backend": "jev", "model": "jev-latest",
+      "state": "{\"deviation\":{\"title\":\"Keep ValueError\",\"decision\":\"The plan asks for it.\"}}",
+      "answers": {"drops_coverage": "0.1", "workaround": "0.2", "required_by_plan": "0.09", "narrower": "0.3", "rule_conflict": "0.1",
+        "contradicts_acceptance_1": "0.1", "contradicts_acceptance_2": "0.82", "contradicts_out_of_scope_1": "0.2", "contradicts_convention_7": "0.4", "contradicts": "0.82"},
+      "verdict": "reject", "round": 1, "skipped": ["contradicts_acceptance_21"]
+    }
+  },
   "screening": {
     "endpoint": "POST /api/decisions/{id}/screen",
     "screening": {"backend": "jev", "model": "jev-latest", "isDeviation": 0.19},

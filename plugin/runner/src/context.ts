@@ -118,6 +118,8 @@ export interface Triage {
   max_rounds: number;
   /** Score at which a finding the acceptance requires rises to high; absent or null: `reject_at`; "off": never. */
   raise_at?: number | "off" | null;
+  /** `grouped` (default): one `contradicts` question; `per_rule`: one per acceptance, out-of-scope item and convention. */
+  questions?: "grouped" | "per_rule";
 }
 
 /** A deviation waiting for the classifier, at its current round. */
@@ -168,6 +170,8 @@ export interface TriageVerdictBody {
   round: number;
   repeats_human_choice?: number;
   human_choice_of?: number;
+  /** Per-rule questions left out by the cap. */
+  skipped?: string[];
 }
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";

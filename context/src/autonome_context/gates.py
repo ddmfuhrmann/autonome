@@ -119,6 +119,10 @@ class Triage(_Strict):
     raise_at: float | Literal["off"] | None = Field(
         default=None, description="score at which a medium or low finding the task's acceptance requires rises to "
                                   "high and sends the implementer back; empty: reject_at; off: never")
+    questions: Literal["grouped", "per_rule"] = Field(
+        default="grouped", description="grouped: one 'goes against a rule' question for the whole state; per_rule: one "
+                                       "question per acceptance item, out-of-scope item and convention (at most 20), "
+                                       "so the answer names the rule that weighed")
 
     @field_validator("raise_at")
     @classmethod

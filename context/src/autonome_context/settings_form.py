@@ -51,7 +51,8 @@ def config_to_form(cfg: GateConfig) -> dict[str, str]:
     t = cfg.triage
     form |= {"triage-model": t.model if t else "off", "triage-fallback": t.fallback if t else "haiku",
              "triage-reject_at": str(t.reject_at if t else 0.7), "triage-max_rounds": str(t.max_rounds if t else 2),
-             "triage-raise_at": "" if not t or t.raise_at is None else str(t.raise_at)}
+             "triage-raise_at": "" if not t or t.raise_at is None else str(t.raise_at),
+             "triage-questions": t.questions if t else "grouped"}
     s = cfg.smoke_test
     form |= {"smoke_test-up": s.up if s else "", "smoke_test-down": s.down if s else "",
              "smoke_test-url": s.url if s else "", "smoke_test-seed": (s.seed or "") if s else "",
@@ -171,6 +172,8 @@ def _build(form: Mapping[str, str | list[str]], errors: dict[str, str]) -> tuple
             triage["fallback"] = fb
         if (r := _number(_scalar(form, "triage-reject_at"), "triage-reject_at", errors, kind=float)) is not None:
             triage["reject_at"] = r
+        if q := _scalar(form, "triage-questions"):
+            triage["questions"] = q
         triage |= _int_fields(form, "triage", ("max_rounds",), errors)
         if (ra := _scalar(form, "triage-raise_at")).lower() == "off":
             triage["raise_at"] = "off"

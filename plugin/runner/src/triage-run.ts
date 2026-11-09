@@ -46,7 +46,8 @@ export function verdictBody(item: TriageItem, j: Judgment): TriageVerdictBody {
   return { backend: j.backend, model: j.model, state: JSON.stringify(item.state),
     answers: nouls(j.answers), verdict: j.verdict, round: item.round,
     ...(repeats === undefined ? {} : { repeats_human_choice: repeats }),
-    ...(repeats === undefined || chosen === undefined ? {} : { human_choice_of: chosen }) };
+    ...(repeats === undefined || chosen === undefined ? {} : { human_choice_of: chosen }),
+    ...(j.skipped?.length ? { skipped: j.skipped } : {}) };
 }
 
 export function screeningBody(s: Screening, rejectAt: number): ScreeningBody {
@@ -119,7 +120,8 @@ export async function triagePending(project: string, cfg: GateConfig["config"], 
   if (!items.length && !toScreen.length) return;
   const key = jevKey((line) => opts.log(`triage: ${line}`));
   const backends: Backends = opts.backends ?? {
-    jev: key ? (state) => jev(state, key) : undefined, haiku,
+    jev: key ? (state) => jev(state, key, triage.questions) : undefined,
+    haiku: (state) => haiku(state, undefined, undefined, undefined, triage.questions),
     screenJev: key ? (state) => screenJev(state, key) : undefined, screenHaiku: (state) => screenHaiku(state),
   };
   if (toScreen.length) {
