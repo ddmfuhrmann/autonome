@@ -13,6 +13,20 @@ def _list(items) -> str:
     return "\n".join(f"- {i}" for i in items) if items else "- (none)"
 
 
+async def _risks_section(conn: AsyncConnection, entries: list) -> str:
+    """The risks the plan treats, for the implementer and the reviewer (plans from before list plain text)."""
+    lines = []
+    for r in entries:
+        if not isinstance(r, dict):
+            lines.append(f"- {r}")
+            continue
+        doc = await store.get_document(conn, r["risk_id"])
+        title = doc["body"].get("title") if doc and doc["type"] == "risk" else f"risk #{r['risk_id']}"
+        gap = f" Gap: {r['gap']}" if r.get("gap") else ""
+        lines.append(f"- {title}: changes: {r['what_changes']} Protected by: {r['protected_by']}.{gap}")
+    return "## Risks this plan touches (keep each protected as described)\n" + "\n".join(lines) if lines else ""
+
+
 async def build(conn: AsyncConnection, project: str, task_id: int | None = None) -> str:
     if task_id is None:
         return await _interactive(conn, project)
@@ -37,6 +51,8 @@ async def build(conn: AsyncConnection, project: str, task_id: int | None = None)
         # nothing to compare the client with. Capped so the conventions after it still fit.
         cut = ctx if len(ctx) <= CONTEXT_CHARS else ctx[:CONTEXT_CHARS].rsplit("\n", 1)[0] + "\n…"
         parts.append(f"## The plan's context\n{cut}")
+    if section := await _risks_section(conn, p.get("risks") or []):
+        parts.append(section)
     if p.get("design"):
         parts.append("## Design the plan chose (follow it; another way is a deviation)\n" + _list([
             f"{d['topic']}: {d['chosen']}. {d['why']}" for d in p["design"]]))

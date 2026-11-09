@@ -3,6 +3,7 @@ human, and approval turns its tasks into the queue the runner plays. A wave grou
 several features: the human approves them together, and they play in dependency order."""
 
 import fnmatch
+import re
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -62,6 +63,16 @@ class Turn(BaseModel):
     text: str
 
 
+class PlanRisk(BaseModel):
+    """How the plan treats one active risk its tasks touch."""
+
+    risk_id: int = Field(description="id of the active risk (risks_get)")
+    what_changes: str = Field(description="what the plan changes in that part of the product")
+    protected_by: str = Field(description="how the risk stays protected while and after the change: gates, "
+                                          "conventions, tests")
+    gap: str = Field(default="", description="what is not covered, if anything")
+
+
 class PlanBody(BaseModel):
     title: str
     goal: str = Field(description="one or two sentences: what changes, and for whom")
@@ -70,7 +81,9 @@ class PlanBody(BaseModel):
     scope: list[str] = []
     out_of_scope: list[str] = []
     acceptance: list[str] = []
-    risks: list[str] = []
+    risks: list[PlanRisk | str] = Field(
+        default=[], description="one entry per active risk the tasks touch (paths in backticks under **Where** "
+                                "that a risk covers); plans from before are plain text and stay readable")
     tasks: list[TaskSpec]
     gates: list[ProposedGate] = Field(
         default=[], description="gates this plan needs that the project's gate config lacks; approving the "
@@ -125,13 +138,43 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def task_paths(spec: str) -> list[str]:
+    """The paths a task names: what is in backticks under its **Where**."""
+    where = re.split(r"\*\*Where\*\*", spec, maxsplit=1)
+    if len(where) < 2:
+        return []
+    section = re.split(r"\*\*How\*\*", where[1], maxsplit=1)[0]
+    return list(dict.fromkeys(p for p in re.findall(r"`([^`\s]+)`", section)))
+
+
+async def check_risks(conn: AsyncConnection, project: str, body: PlanBody) -> None:
+    """Refuses a plan whose tasks name paths of an active risk that has no entry in `risks`."""
+    for r in body.risks:
+        if isinstance(r, PlanRisk):
+            doc = await store.get_document(conn, r.risk_id)
+            if not doc or doc["type"] != "risk" or doc["project"] != project:
+                raise rules.Forbidden(f"risks entry {r.risk_id} is not a risk of {project}; use an id from risks_get")
+    paths = [p for t in body.tasks for p in task_paths(t.spec)]
+    if not paths:
+        return
+    treated = {r.risk_id for r in body.risks if isinstance(r, PlanRisk)}
+    missing = [d for d in await risks.risks_for(conn, project, paths=paths) if d["id"] not in treated]
+    if missing:
+        raise rules.Forbidden(
+            "the plan touches active risks it does not treat; add an entry to `risks` "
+            "(risk_id, what_changes, protected_by, gap) for: "
+            + "; ".join(f"#{d['id']} {d['body']['title']}" for d in missing))
+
+
 async def draft(
     conn: AsyncConnection, indexer: store.Indexer, project: str, feature: str | None, layers: list[str],
     body: PlanBody, plan_id: int | None = None, feature_description: str | None = None,
     feature_paths: list[str] = [],
 ) -> int:
     """Creates a draft plan, or revises one that is still a draft (the feature is not checked again).
-    A feature outside the catalog needs a description, and must not be similar to a catalog one."""
+    A feature outside the catalog needs a description, and must not be similar to a catalog one. A plan whose
+    tasks touch an active risk needs an entry for it in `risks`."""
+    await check_risks(conn, project, body)
     data = body.model_dump(mode="json")
     for key in body.backlog_items:
         await backlog._locate(conn, project, key)  # an unknown id answers with close matches
@@ -324,6 +367,7 @@ async def resolve_preflight(conn: AsyncConnection, indexer: store.Indexer, plan_
         # A revision changes the tasks, not what was decided: the backlog items and design stay with the plan.
         revised.backlog_items = revised.backlog_items or original.get("backlog_items", [])
         revised.design = revised.design or [DesignChoice.model_validate(d) for d in original.get("design", [])]
+        await check_risks(conn, plan["project"], revised)  # a revision cannot drop the risk entries
         await store.add_version(conn, indexer, plan_id, {
             **revised.model_dump(mode="json"),
             "preflight": {**preflight, "verdict": "revised", "plan": None, "original": original}})

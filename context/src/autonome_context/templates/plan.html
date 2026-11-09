@@ -38,7 +38,10 @@
         {% if b.scope %}<div class="stack stack--sm"><h3>{{ t('plan.scope') }}</h3><ul>{% for s in b.scope %}<li>{{ s|mdi }}</li>{% endfor %}</ul></div>{% endif %}
         {% if b.out_of_scope %}<div class="stack stack--sm"><h3>{{ t('c.out_of_scope') }}</h3><ul>{% for s in b.out_of_scope %}<li>{{ s|mdi }}</li>{% endfor %}</ul></div>{% endif %}
         {% if b.acceptance %}<div class="stack stack--sm"><h3>{{ t('c.acceptance') }}</h3><ul class="checklist">{% for a in b.acceptance %}<li class="{{ 'is-met' if doc.status == 'done' }}">{{ a|mdi }}</li>{% endfor %}</ul></div>{% endif %}
-        {% if b.risks %}<div class="stack stack--sm"><h3>{{ t('plan.risks') }}</h3><ul>{% for r in b.risks %}<li>{{ r|mdi }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if b.risks %}<div class="stack stack--sm" id="plan-risks"><h3>{{ t('plan.risks_touched') }}</h3><ul>{% for r in b.risks %}{% if r is string %}<li>{{ r|mdi }}</li>{% else %}<li><strong>{{ risk_titles.get(r.risk_id, '#' ~ r.risk_id) }}</strong>
+          <br>{{ t('plan.risk_changes') }}: {{ r.what_changes|mdi }}
+          <br>{{ t('plan.risk_protected') }}: {{ r.protected_by|mdi }}
+          {% if r.gap %}<br>{{ t('plan.risk_gap') }}: {{ r.gap|mdi }}{% endif %}</li>{% endif %}{% endfor %}</ul></div>{% endif %}
       </div>
     </div>
   </section>

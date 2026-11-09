@@ -786,7 +786,11 @@ async def _plan(conn, plan: dict) -> dict:
     failures = Counter(g["task_id"] for g in await store.gate_runs(conn, project=plan["project"], limit=5000)
                        if not g["passed"])
     cfg = await _gate_config(conn, plan["project"])
-    return {"tasks": tasks, "progress": _progress(tasks), "retries": failures, "cfg": cfg,
+    risk_titles = {}
+    for r in plan["body"].get("risks") or []:
+        if isinstance(r, dict) and (d := await store.get_document(conn, r["risk_id"])) and d["type"] == "risk":
+            risk_titles[r["risk_id"]] = d["body"]["title"]
+    return {"tasks": tasks, "progress": _progress(tasks), "retries": failures, "cfg": cfg, "risk_titles": risk_titles,
             "graph": _mermaid(tasks) if tasks else None,
             "after": sorted({p for t in tasks for p in t["body"].get("after_plans", [])})}
 
