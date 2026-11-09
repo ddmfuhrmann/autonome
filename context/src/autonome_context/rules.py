@@ -48,6 +48,9 @@ TRANSITIONS: dict[tuple[str, str, str], set[str]] = {
     ("task", "pending", "abandoned"): {"human"},
     ("convention", "proposed", "active"): {"human"},  # suggested by the retro loop
     ("convention", "proposed", "rejected"): {"human"},
+    ("risk", "proposed", "active"): {"human"},  # proposed by an agent, adopted by the human
+    ("risk", "proposed", "rejected"): {"human"},
+    ("risk", "active", "archived"): {"human"},
     ("decision", "proposed", "accepted"): {"human", "runner"},  # the runner only with a triage verdict
     ("decision", "proposed", "rejected"): {"human", "runner"},
     ("decision", "accepted", "proposed"): {"runner"},  # the screening found a deviation the handoff writer missed

@@ -110,9 +110,9 @@ def _table_cols(rows: list) -> list[tuple[str, str]]:
 
 templates.env.filters["table_cols"] = _table_cols
 
-DOC_TYPES = ["handoff", "plan", "task", "decision", "convention", "gate_config", "design", "feature_doc", "wave", "backlog"]
+DOC_TYPES = ["handoff", "plan", "task", "decision", "convention", "gate_config", "design", "feature_doc", "wave", "backlog", "risk"]
 MODES = ["vector", "hybrid", "fts"]
-REF_PREFIX = {"task": "T", "plan": "P", "wave": "W", "decision": "D", "handoff": "H", "convention": "C"}
+REF_PREFIX = {"task": "T", "plan": "P", "wave": "W", "decision": "D", "handoff": "H", "convention": "C", "risk": "R"}
 SEVERITY = {"high": "blocker", "medium": "major", "low": "minor"}
 
 

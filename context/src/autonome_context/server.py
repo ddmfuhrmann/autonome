@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from . import api, backlog, cards, evaluation, history, i18n, imports, insights, plans, rules, services, settings_proposal, store, web
+from . import api, backlog, cards, evaluation, history, i18n, imports, insights, plans, risks, rules, services, settings_proposal, store, web
 from .chunking import DEFAULT_STRATEGY, STRATEGIES
 from .handoff import Handoff
 from .migrate import migrate
@@ -582,6 +582,40 @@ async def convention_propose(project: str, title: str, rule: str, why: str, laye
                 if found and found["project"] == project:
                     await store.link(conn, doc_id, e, "evidence")
     return {"convention_id": doc_id, "status": "proposed"}
+
+
+@mcp.tool()
+async def risks_get(project: str) -> list[dict]:
+    """The project's active risks: where, what can go wrong, the features and paths they cover, the level
+    (`decides` or `shows`) and how they are protected. Read-only: the human adopts them in the UI."""
+    pool, _ = await services.get()
+    async with pool.connection() as conn:
+        docs = await store.list_documents(conn, project, type="risk", status="active", limit=500)
+    return [{"id": d["id"], **d["body"]} for d in docs]
+
+
+@mcp.tool()
+async def risk_propose(
+    project: str,
+    title: Annotated[str, Field(description="short name of the risk, in product language")],
+    where: Annotated[str, Field(description="where in the product the risk lives (at most 500 characters)")],
+    what_can_go_wrong: Annotated[str, Field(description="what can go wrong, in product language (at most 500 characters)")],
+    features: Annotated[list[str], Field(description="catalog slugs of the features it touches")] = [],
+    paths: Annotated[list[str], Field(description="code path globs it touches")] = [],
+    level: Annotated[Literal["decides", "shows"], Field(
+        description="`decides`: decides alone, only counted; `shows`: each decision and escape is shown to the human")] = "decides",
+) -> dict:
+    """Propose a risk of the project. It stays proposed until a human adopts it in the UI."""
+    pool, indexer = await services.get()
+    async with pool.connection() as conn:
+        try:
+            async with conn.transaction():
+                doc_id = await risks.propose(conn, indexer, project, title=title, where=where,
+                                             what_can_go_wrong=what_can_go_wrong, features=features,
+                                             paths=paths, level=level)
+        except rules.Forbidden as e:
+            return {"error": str(e)}
+    return {"risk_id": doc_id, "status": "proposed"}
 
 
 @mcp.custom_route("/health", methods=["GET"])

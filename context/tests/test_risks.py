@@ -1,0 +1,130 @@
+import asyncio
+import json
+
+import psycopg_pool
+import pytest
+
+from autonome_context import risks, rules, server, services, store
+
+from conftest import FakeEmbedder
+
+EMBEDDER = FakeEmbedder()
+
+
+@pytest.fixture
+def call(db_url, indexer, monkeypatch):
+    """Calls an MCP tool through the server, so the argument schema is checked."""
+    def run(tool, **args):
+        async def go():
+            pool = psycopg_pool.AsyncConnectionPool(db_url, open=False, min_size=1, max_size=2)
+            await pool.open()
+
+            async def get():
+                return pool, indexer
+
+            monkeypatch.setattr(services, "get", get)
+            try:
+                result = await server.mcp.call_tool(tool, args)
+                items = [json.loads(c.text) for c in result.content]
+                return items if tool.endswith("_get") else items[0]
+            finally:
+                await pool.close()
+
+        return asyncio.run(go())
+
+    return run
+
+
+def _args(project, **over):
+    return {"project": project, "title": "Money moves twice", "where": "checkout",
+            "what_can_go_wrong": "a customer is charged twice", "features": ["wallet"], "paths": ["src/wallet/**"],
+            "level": "shows", **over}
+
+
+async def _wallet(conn, project):
+    await store.resolve_feature(conn, EMBEDDER, project, "wallet", "balance of the wallet ledger")
+
+
+async def _risks(conn, project):
+    return await store.list_documents(conn, project, type="risk")
+
+
+def test_risk_propose_creates_a_proposed_risk_and_only_the_human_activates_it(call, run_db, project):
+    run_db(lambda conn: _wallet(conn, project))
+
+    r = call("risk_propose", **_args(project))
+
+    assert r["status"] == "proposed"
+    [doc] = run_db(lambda conn: _risks(conn, project))
+    assert doc["status"] == "proposed" and doc["body"]["level"] == "shows" and doc["body"]["protection"] == ""
+
+    async def go(conn, actor):
+        return await rules.transition(conn, r["risk_id"], "active", actor)
+
+    for actor in ("agent", "runner"):
+        with pytest.raises(rules.Forbidden):
+            run_db(lambda conn: go(conn, actor))
+    assert run_db(lambda conn: go(conn, "human"))["status"] == "active"
+    assert rules.allowed("risk", "active", "archived", "human")
+    assert not rules.allowed("risk", "active", "archived", "agent")
+
+
+@pytest.mark.parametrize("over, message", [
+    ({"title": "  "}, "title is required"),
+    ({"title": "bad\x00title"}, "control characters"),
+    ({"where": "x" * 501}, "at most 500"),
+    ({"what_can_go_wrong": ""}, "what_can_go_wrong is required"),
+    ({"features": ["ghost"]}, "not in the catalog: ghost"),
+])
+def test_a_bad_risk_is_refused_with_a_message_and_nothing_is_created(call, run_db, project, over, message):
+    run_db(lambda conn: _wallet(conn, project))
+
+    r = call("risk_propose", **_args(project, **over))
+
+    assert message in r["error"]
+    assert run_db(lambda conn: _risks(conn, project)) == []
+
+
+async def _active(conn, indexer, project, **body):
+    base = {"title": "t", "where": "w", "what_can_go_wrong": "x", "features": [], "paths": [], "level": "decides",
+            "protection": ""}
+    doc_id = await store.create_document(conn, indexer, project=project, type="risk", status="active",
+                                         body={**base, **body})
+    return doc_id
+
+
+def test_risks_for_matches_by_glob_and_feature_and_skips_other_projects_and_archived(run_db, project, indexer):
+    async def go(conn):
+        await _wallet(conn, project)
+        by_path = await _active(conn, indexer, project, title="path", paths=["src/wallet/**"])
+        by_feature = await _active(conn, indexer, project, title="feature", features=["wallet"])
+        await _active(conn, indexer, project, title="unrelated", paths=["docs/*"])
+        archived = await _active(conn, indexer, project, title="old", paths=["src/wallet/**"])
+        await store.set_status(conn, archived, "archived")
+        await _active(conn, indexer, project + "-other", title="other", paths=["src/wallet/**"])
+        proposed = await store.create_document(
+            conn, indexer, project=project, type="risk", status="proposed",
+            body={"title": "p", "where": "w", "what_can_go_wrong": "x", "features": [], "paths": ["src/wallet/**"]})
+        assert proposed
+        got_path = await risks.risks_for(conn, project, paths=["src/wallet/ledger.py"])
+        got_feature = await risks.risks_for(conn, project, features=["wallet"])
+        none = await risks.risks_for(conn, project, paths=["README.md"], features=["other"])
+        return by_path, by_feature, got_path, got_feature, none
+
+    by_path, by_feature, got_path, got_feature, none = run_db(go)
+    assert [d["id"] for d in got_path] == [by_path]
+    assert [d["id"] for d in got_feature] == [by_feature]
+    assert none == []
+
+
+def test_risks_get_returns_only_the_active_risks_of_the_project(call, run_db, project, indexer):
+    async def go(conn):
+        mine = await _active(conn, indexer, project, title="mine")
+        await _active(conn, indexer, project + "-other", title="other")
+        return mine
+
+    mine = run_db(go)
+
+    got = call("risks_get", project=project)
+
+    assert [(r["id"], r["title"]) for r in got] == [(mine, "mine")]
