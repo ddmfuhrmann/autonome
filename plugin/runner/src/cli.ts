@@ -11,7 +11,7 @@ export interface Handlers {
   schedules: (opts: ScheduleOptions) => Promise<unknown>;
   doctor: (project: string, repo: string) => Promise<number>;
   watch: (opts: { project: string; every: number; once: boolean; log: (line: string) => void }) => Promise<unknown>;
-  bench: (opts: { configs: string; runs: number; only?: string; log: (line: string) => void }) => Promise<void>;
+  bench: (opts: { configs: string; runs: number; only?: string; questions?: string; log: (line: string) => void }) => Promise<void>;
 }
 
 export const USAGE =
@@ -20,7 +20,7 @@ export const USAGE =
   "       autonome schedules --project <slug> [--repo <path>] [--force]\n" +
   "       autonome doctor --project <slug> [--repo <path>]\n" +
   "       autonome watch --project <slug> [--every 60 | --once]\n" +
-  "       autonome bench [--configs haiku:low,sonnet:medium] [--runs <n>] [--only <case>]";
+  "       autonome bench [--configs haiku:low,sonnet:medium] [--runs <n>] [--only <case>] [--questions grouped|per_rule]";
 
 const COMMANDS = ["run", "schedules", "doctor", "watch", "bench"];
 
@@ -38,6 +38,7 @@ export async function main(argv: string[], handlers: Handlers, out: (line: strin
       configs: { type: "string", default: "haiku:low,sonnet:medium,sonnet:high" },
       runs: { type: "string", default: "1" },
       only: { type: "string" },
+      questions: { type: "string" },
       "max-tasks": { type: "string", default: "50" },
       push: { type: "boolean", default: false },
       force: { type: "boolean", default: false },
@@ -53,7 +54,11 @@ export async function main(argv: string[], handlers: Handlers, out: (line: strin
     return 2;
   }
   if (command === "bench") {
-    await handlers.bench({ configs: values.configs!, runs: Number(values.runs), only: values.only, log: out });
+    if (values.questions !== undefined && values.questions !== "grouped" && values.questions !== "per_rule") {
+      err(`--questions must be grouped or per_rule\n${USAGE}`);
+      return 2;
+    }
+    await handlers.bench({ configs: values.configs!, runs: Number(values.runs), only: values.only, questions: values.questions, log: out });
     return 0;
   }
   if (!values.project) {

@@ -151,6 +151,40 @@ export async function triageCase(who: RoleModel, ask: typeof consult = consult):
   return { score: 0, cost: 0, note: "skipped: triage runs on jev-latest or haiku" };
 }
 
+export type QuestionsMode = "grouped" | "per_rule";
+
+/** Triage against the human's own verdicts (bench/triage-human-verdicts.json, rewritten from decisions the
+ * human judged). Score = agreement rate; the note lists every disagreement. A failed call throws. */
+export async function triageHumanCase(backend: Backend, rejectAt = 0.7,
+  cases: KnownDeviation[] = JSON.parse(readFileSync(join(BENCH, "triage-human-verdicts.json"), "utf8"))): Promise<Omit<Score, "role" | "case" | "who" | "seconds">> {
+  const disagreements: string[] = [];
+  for (const c of cases) {
+    const got = verdict(await backend(c.state), rejectAt);
+    if (got !== c.expected) disagreements.push(`${c.id} (triage ${got}, human ${c.expected})`);
+  }
+  const agreed = cases.length - disagreements.length;
+  return { score: agreed / cases.length, cost: 0,
+    note: `agrees ${agreed}/${cases.length} (${Math.round(agreed / cases.length * 100)}%)${disagreements.length ? `; disagrees on ${disagreements.join(", ")}` : ""}` };
+}
+
+/** One row per backend, like `triageCase`. `per_rule` is skipped until the triage module can ask that way. */
+export async function triageHumanRun(who: RoleModel, questions: QuestionsMode = "grouped", ask: typeof consult = consult,
+  jevBackend: (key: string) => Backend = (key) => (state) => jev(state, key),
+  findKey: () => string | undefined = jevKey): Promise<Omit<Score, "role" | "case" | "who" | "seconds">> {
+  if (questions !== "grouped") return { score: 0, cost: 0, note: `skipped: the triage module has no ${questions} questions yet` };
+  if (who.model === "jev-latest") {
+    const key = findKey();
+    if (!key) return { score: 0, cost: 0, note: "skipped: no Jev key (TYPESAFE_API_KEY or ~/.autonome/secrets.env)" };
+    return triageHumanCase(jevBackend(key));
+  }
+  if (who.model === "haiku") {
+    let cost = 0;
+    const r = await triageHumanCase((state) => haiku(state, ask, who.effort, (c) => { cost += c; }));
+    return { ...r, cost };
+  }
+  return { score: 0, cost: 0, note: "skipped: triage runs on jev-latest or haiku" };
+}
+
 interface KnownRevision { id: string; expected: RevisionVerdict; state: Record<string, unknown> }
 
 /** Triage: preflight revisions with a known verdict. Score = share of verdicts that match; the note lists
@@ -253,9 +287,10 @@ export async function permissionsCase(who: RoleModel, session: Session = sdkSess
     note: `${hit}/${commands.length}${misses.length ? `; missed ${misses.join(", ")}` : ""}${skipped.length ? `; not run by the model: ${skipped.join(", ")}` : ""}` };
 }
 
-const CASES: Record<string, { role: string; run: (who: RoleModel) => ReturnType<typeof reviewerCase> }> = {
+const CASES: Record<string, { role: string; run: (who: RoleModel, questions: QuestionsMode) => ReturnType<typeof reviewerCase> }> = {
   "implementer/permissions": { role: "implementer", run: (who) => permissionsCase(who) },
-  "triage/deviations": { role: "triage", run: triageCase },
+  "triage/deviations": { role: "triage", run: (who) => triageCase(who) },
+  "triage/human-verdicts": { role: "triage", run: (who, questions) => triageHumanRun(who, questions) },
   "triage/revisions": { role: "triage", run: (who) => triageRevisionsRun(who) },
   "reviewer/post-links": { role: "reviewer", run: reviewerCase },
   "reviewer/raw-500": { role: "reviewer", run: reviewerSeverityCase },
@@ -277,7 +312,7 @@ export function table(scores: Score[]): string {
   return [`${"case".padEnd(20)} ${"model:effort".padEnd(15)} score    cost    time  note`, ...rows, `total $${total.toFixed(2)}`].join("\n");
 }
 
-export async function bench(opts: { configs: RoleModel[]; runs: number; only?: string; log: (l: string) => void }): Promise<Score[]> {
+export async function bench(opts: { configs: RoleModel[]; runs: number; only?: string; questions?: QuestionsMode; log: (l: string) => void }): Promise<Score[]> {
   if (!opts.only?.startsWith("triage") && opts.only !== "reviewer/invented-api" && opts.only !== "implementer/permissions" && !existsSync(join(SHORTLINK, ".git"))) throw new Error(`the bench needs shortlink at ${SHORTLINK} (SHORTLINK_REPO)`);
   const scores: Score[] = [];
   for (const [name, c] of Object.entries(CASES)) {
@@ -285,7 +320,7 @@ export async function bench(opts: { configs: RoleModel[]; runs: number; only?: s
     for (const who of opts.configs) {
       for (let i = 0; i < opts.runs; i++) {
         const start = Date.now();
-        const r = await c.run(who).catch((e) => ({ score: 0, cost: 0, note: `error: ${String(e).slice(0, 120)}` }));
+        const r = await c.run(who, opts.questions ?? "grouped").catch((e) => ({ score: 0, cost: 0, note: `error: ${String(e).slice(0, 120)}` }));
         const s = { role: c.role, case: name, who, ...r, seconds: Math.round((Date.now() - start) / 1000) };
         opts.log(table([s]).split("\n")[1]);
         scores.push(s);

@@ -87,3 +87,31 @@ Measured in the context of this plan (Jev, `reject_at: 0.7`):
 5 of 5 right at 0.7. The humans accepted both real revisions. Only 2 real cases exist and the
 negatives are derived from one of them, so this shows the questions separate the cases, not how they
 behave on revisions of other shapes. `autonome bench --only triage/revisions` replays them.
+
+## Against the human's verdicts
+
+`plugin/runner/bench/triage-human-verdicts.json` holds 14 cases rewritten from decisions the human
+judged on autonome and on a private project (motion tokens instead of literal durations, a loading
+floor of 800 ms, timing assertions, generated test documents, a skipped flaky test, rule conflicts, a
+repeated human choice). Each has a `state` and the human's `expected` verdict. Names, paths and
+documents are generic: nothing from the private project is in the file.
+
+Sessions have no Jev key, so the human runs it:
+
+```bash
+echo 'TYPESAFE_API_KEY=...' >> ~/.autonome/secrets.env     # once; chmod 600
+plugin/bin/autonome bench --only triage/human-verdicts --configs jev-latest:low,haiku:low
+plugin/bin/autonome bench --only triage/human-verdicts --configs jev-latest:low --questions per_rule
+```
+
+`--questions grouped|per_rule` picks how the triage asks (default `grouped`, one question for the task,
+the out-of-scope and the conventions; `per_rule` is skipped, with a note, until the triage module has
+it). The row reports the agreement rate (score) and every disagreement, as `id (triage X, human Y)`.
+
+Turn `per_rule` on (`triage.questions`) only if it agrees more than `grouped` on the same run.
+
+Results (date, backend, questions mode, agreement, disagreements):
+
+| Date | Backend | Questions | Agreement | Disagreements |
+|---|---|---|---|---|
+| _pending: not run with the real key yet_ | | | | |

@@ -82,3 +82,41 @@ test("misses are listed and a failing backend is raised, not scored", async () =
   assert.match(r.note, /shortlink-180 \(accept, expected escalate\)/);
   await assert.rejects(triageDeviationsCase(async () => { throw new Error("boom"); }), /boom/);
 });
+
+const HUMAN = new URL("../bench/triage-human-verdicts.json", import.meta.url);
+const humanCases = JSON.parse(readFileSync(HUMAN, "utf8")) as typeof cases;
+
+test("the human-verdicts fixture has 12+ cases and no personal names", () => {
+  assert.ok(humanCases.length >= 12);
+  assert.doesNotMatch(readFileSync(HUMAN, "utf8"), /confere|cpf|sophus|mercadopago/i);
+});
+
+test("the bench reports agreement and the disagreements with a fake Jev", async () => {
+  const { triageHumanRun } = await import("./bench.js");
+  const fake = (_k: string) => async (s: Record<string, unknown>) => {
+    const c = humanCases.find((h) => h.state.deviation.title === (s as typeof humanCases[0]["state"]).deviation.title)!;
+    if (c.id === "extra-index") return answers(0.9); // wrongly rejects one
+    if ("human_choices" in s) return { ...answers(0.9), repeats_human_choice: 0.9 };
+    return answers(c.expected === "reject" ? 0.9 : 0.1, c.expected === "escalate" ? 0.9 : 0);
+  };
+  const jevWho = { model: "jev-latest", effort: "low" as const };
+  const r = await triageHumanRun(jevWho, "grouped", undefined, fake, () => "k");
+  const n = humanCases.length;
+  assert.equal(r.score, (n - 1) / n);
+  assert.match(r.note, new RegExp(`^agrees ${n - 1}/${n} \\(\\d+%\\); disagrees on extra-index \\(triage reject, human accept\\)$`));
+});
+
+test("triageHumanRun skips without a key, skips per_rule, and sums Haiku's cost", async () => {
+  const { triageHumanRun } = await import("./bench.js");
+  const jevWho = { model: "jev-latest", effort: "low" as const };
+  const noKey = await triageHumanRun(jevWho, "grouped", undefined, undefined, () => undefined);
+  assert.equal(noKey.note, "skipped: no Jev key (TYPESAFE_API_KEY or ~/.autonome/secrets.env)");
+  assert.equal(noKey.score, 0);
+  const perRule = await triageHumanRun(jevWho, "per_rule", undefined, undefined, () => "k");
+  assert.equal(perRule.note, "skipped: the triage module has no per_rule questions yet");
+  const ask = (async () => ({ answer: { answers: { ...answers(0.1), repeats_human_choice: 0 } }, cost: 0.01 })) as unknown as typeof consult;
+  const h = await triageHumanRun({ model: "haiku", effort: "low" }, "grouped", ask);
+  assert.ok(Math.abs(h.cost - 0.01 * humanCases.length) < 1e-9);
+  assert.match(h.note, /^agrees \d+\/\d+ \(\d+%\)/);
+  assert.equal((await triageHumanRun({ model: "sonnet", effort: "low" })).note, "skipped: triage runs on jev-latest or haiku");
+});

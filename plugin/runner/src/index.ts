@@ -3,7 +3,7 @@
 // autonome schedules --project <slug> [--repo <path>] [--force]
 // autonome doctor    --project <slug> [--repo <path>]
 // autonome watch     --project <slug> [--every 60 | --once]
-// autonome bench     [--configs model:effort,...] [--runs <n>] [--only <case>]
+// autonome bench     [--configs model:effort,...] [--runs <n>] [--only <case>] [--questions grouped|per_rule]
 import { bench, parseConfigs, table } from "./bench.js";
 import { main } from "./cli.js";
 import { doctor, report } from "./doctor.js";
@@ -21,7 +21,7 @@ const code = await main(process.argv.slice(2), {
   },
   watch,
   bench: async (o) => {
-    const scores = await bench({ configs: parseConfigs(o.configs), runs: o.runs, only: o.only, log: o.log });
+    const scores = await bench({ configs: parseConfigs(o.configs), runs: o.runs, only: o.only, questions: o.questions as "grouped" | "per_rule" | undefined, log: o.log });
     console.log(`\n${table(scores)}`);
   },
 });

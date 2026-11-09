@@ -53,3 +53,26 @@ test("a failing run exits 1 with its message", async () => {
   assert.equal(await main(["run", "--project", "x"], h, () => {}, (l) => errors.push(l)), 1);
   assert.deepEqual(errors, ["context is down"]);
 });
+
+test("bench --questions accepts grouped and per_rule and passes it to the handler", async () => {
+  for (const mode of ["grouped", "per_rule"]) {
+    const { h } = handlers();
+    let got: string | undefined = "unset";
+    h.bench = async (o) => { got = o.questions; };
+    assert.equal(await main(["bench", "--questions", mode], h, () => {}, () => {}), 0);
+    assert.equal(got, mode);
+  }
+  const { h } = handlers();
+  let got: string | undefined = "unset";
+  h.bench = async (o) => { got = o.questions; };
+  await main(["bench"], h, () => {}, () => {});
+  assert.equal(got, undefined);
+});
+
+test("bench --questions with another value exits 2 with the usage", async () => {
+  const { h, seen } = handlers();
+  const errors: string[] = [];
+  assert.equal(await main(["bench", "--questions", "x"], h, () => {}, (l) => errors.push(l)), 2);
+  assert.deepEqual(seen, []);
+  assert.match(errors.join("\n"), /--questions must be grouped or per_rule\nusage: autonome run/);
+});
