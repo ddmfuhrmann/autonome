@@ -37,6 +37,8 @@ came before it, so a read spread over many turns, or repeated, costs many times 
   that came up) and `backlog_item_remove` (dropped, with the reason). Say each change in one line.
 - `conventions_get` for the layers this will touch. A layer with none (or nothing relevant) gets a
   few short, checkable rules proposed in the first plan that touches it (section 3).
+- `risks_get`: the project's active risks (where, what can go wrong, covered features and paths,
+  how they are protected). The plan treats each one its tasks touch (section 3).
 - `gate_config_get`: the gates that will judge the work, and `language`: when it is set, write the
   plan's text (title, goal, context, specs, acceptance, design, discussion) and your messages in it;
   code, identifiers, paths, commands and JSON keys stay as they are.
@@ -205,6 +207,19 @@ A design choice that should hold beyond this plan also becomes a convention, eve
 others: choosing a repository per aggregate gives "data access goes through the aggregate's
 repository; services never run SQL", with `why` naming the choice. That way the reviewer holds later
 work to it too. Skip it when an existing convention already says the same.
+
+**Risks.** Compare the paths in each task's **Where** with the paths and features of the active
+risks from `risks_get`. For each risk a task touches, add an entry to the plan's `risks`
+(`risk_id`, `what_changes`, `protected_by`: the gates, conventions and tests that keep it safe, and
+`gap`: what nothing covers). What is unprotected (no deterministic gate or test) becomes an
+acceptance criterion that closes it, or an `out_of_scope` line on purpose; a gap left only in `gap`
+is not covered. When the plan touches something sensitive (money, personal data, access, security)
+and no risk covers it, ask where it lives and what can go wrong (section 2), then call
+`risk_propose` with the answer (the human adopts it in the UI) and treat it in `risks` once it
+is active; until then say in the hand-over that it is proposed. When the user brings a bug found
+after the merge, ask whether it is an escape (something that got past the gates and the review) and,
+if yes, call `escape_report` with the title in product language and the paths involved (`risk_id`
+when they name the risk); then plan the fix as usual, with a test that would have caught it.
 
 **Challenge it before saving.** Read the plan as someone who must build it and look for:
 

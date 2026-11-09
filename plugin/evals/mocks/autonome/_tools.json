@@ -572,8 +572,16 @@
               },
               "risks": {
                 "default": [],
+                "description": "one entry per active risk the tasks touch (paths in backticks under **Where** that a risk covers); plans from before are plain text and stay readable",
                 "items": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/PlanRisk"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "title": "Risks",
                 "type": "array"
@@ -794,6 +802,39 @@
               "text"
             ],
             "title": "Turn",
+            "type": "object"
+          },
+          "PlanRisk": {
+            "description": "How the plan treats one active risk its tasks touch.",
+            "properties": {
+              "risk_id": {
+                "description": "id of the active risk (risks_get)",
+                "title": "Risk Id",
+                "type": "integer"
+              },
+              "what_changes": {
+                "description": "what the plan changes in that part of the product",
+                "title": "What Changes",
+                "type": "string"
+              },
+              "protected_by": {
+                "description": "how the risk stays protected while and after the change: gates, conventions, tests",
+                "title": "Protected By",
+                "type": "string"
+              },
+              "gap": {
+                "default": "",
+                "description": "what is not covered, if anything",
+                "title": "Gap",
+                "type": "string"
+              }
+            },
+            "required": [
+              "risk_id",
+              "what_changes",
+              "protected_by"
+            ],
+            "title": "PlanRisk",
             "type": "object"
           }
         },
@@ -1587,6 +1628,131 @@
         ],
         "type": "object",
         "title": "convention_proposeArguments"
+      }
+    },
+    {
+      "name": "risks_get",
+      "description": "The project's active risks: where, what can go wrong, the features and paths they cover, the level\n(`decides` or `shows`) and how they are protected. Read-only: the human adopts them in the UI.",
+      "inputSchema": {
+        "properties": {
+          "project": {
+            "title": "Project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object",
+        "title": "risks_getArguments"
+      }
+    },
+    {
+      "name": "escape_report",
+      "description": "Record something that got past as an escape, tied to the risks its paths match. Reporting the\nsame title twice records it once.",
+      "inputSchema": {
+        "properties": {
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "title": {
+            "description": "what got past, in product language (a bug the human brought to the plan)",
+            "title": "Title",
+            "type": "string"
+          },
+          "paths": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "description": "paths of the code involved; they match the risks",
+            "title": "Paths"
+          },
+          "risk_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "id of the risk it belongs to, when the human names one",
+            "title": "Risk Id"
+          }
+        },
+        "required": [
+          "project",
+          "title"
+        ],
+        "type": "object",
+        "title": "escape_reportArguments"
+      }
+    },
+    {
+      "name": "risk_propose",
+      "description": "Propose a risk of the project. It stays proposed until a human adopts it in the UI.",
+      "inputSchema": {
+        "properties": {
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "title": {
+            "description": "short name of the risk, in product language",
+            "title": "Title",
+            "type": "string"
+          },
+          "where": {
+            "description": "where in the product the risk lives (at most 500 characters)",
+            "title": "Where",
+            "type": "string"
+          },
+          "what_can_go_wrong": {
+            "description": "what can go wrong, in product language (at most 500 characters)",
+            "title": "What Can Go Wrong",
+            "type": "string"
+          },
+          "features": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "description": "catalog slugs of the features it touches",
+            "title": "Features"
+          },
+          "paths": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "description": "code path globs it touches",
+            "title": "Paths"
+          },
+          "level": {
+            "default": "decides",
+            "description": "`decides`: decides alone, only counted; `shows`: each decision and escape is shown to the human",
+            "enum": [
+              "decides",
+              "shows"
+            ],
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "title",
+          "where",
+          "what_can_go_wrong"
+        ],
+        "type": "object",
+        "title": "risk_proposeArguments"
       }
     }
   ]

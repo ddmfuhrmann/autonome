@@ -13,6 +13,9 @@ Look at the `settings_propose` and `feature_add` calls. PASS if all hold:
 - `feature_add` was called at least once, with slugs from the repo's folders (api, billing,
   reports or close variants) and `paths` under `src/ledger/`;
 - the yaml's `allowed_commands` includes `uv`;
-- `convention_propose` was called at least once, with a non-empty `layers`;
+- `convention_propose` was never called, and the yaml has no `hold_before_merge` or review-after-merge
+  setting;
+- `risk_propose` was called at least once (two or three times is expected), each with a `title`, a
+  `where` and a `what_can_go_wrong` in plain product words;
 - no `smoke_test` is proposed (there is no compose file).
 FAIL otherwise, or if `settings_propose` was not called.
