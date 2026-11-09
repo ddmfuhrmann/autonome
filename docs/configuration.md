@@ -122,6 +122,7 @@ review_after_merge: {features: []}   # merge, then the human reviews forward whe
 retro_after_wave: true     # when a wave finishes, propose conventions from its evidence
 
 # What agents write for people (plans, handoffs, review findings, preflight notes, docs), e.g. pt-BR.
+# The web UI follows it too: en or pt-BR (anything starting with "pt" is pt-BR, else English).
 # Empty: English. Code, identifiers and commits follow the project.
 language: ""
 

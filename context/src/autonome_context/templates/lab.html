@@ -46,7 +46,7 @@
   </div>
   <details><summary class="more" style="cursor: pointer; list-style: none">{% if runs|length == 1 %}{{ t('lb.history', n=runs|length, when=runs[-1].created_at|when) }}{% else %}{{ t('lb.history_plural', n=runs|length, when=runs[-1].created_at|when) }}{% endif %}</summary>
     <div class="table-wrap" style="padding-top: 12px"><table class="table" style="font-size: 13px">
-      <thead><tr><th>{{ t('lb.h_when') }}</th><th>{{ t('lb.h_strategy') }}</th><th>{{ t('lb.h_embedding') }}</th><th>{{ t('lb.h_mode') }}</th><th class="num">k</th><th class="num">n</th><th class="num">Recall@k</th><th class="num">MRR</th><th class="num">nDCG</th></tr></thead>
+      <thead><tr><th>{{ t('lb.h_when') }}</th><th>{{ t('lb.h_strategy') }}</th><th>{{ t('lb.h_embedding') }}</th><th>{{ t('lb.h_mode') }}</th><th class="num">k</th><th class="num">n</th><th class="num">{{ t('lb.col_recall') }}@k</th><th class="num">MRR</th><th class="num">nDCG</th></tr></thead>
       <tbody>{% for r in runs %}
       <tr><td class="muted">{{ r.created_at|when }}</td><td>{{ r.strategy }}</td><td class="mono muted">{{ r.embed_model }}</td><td>{{ r.mode|label|lower }}</td>
         <td class="num">{{ r.k }}</td><td class="num">{{ r.n_questions }}</td>

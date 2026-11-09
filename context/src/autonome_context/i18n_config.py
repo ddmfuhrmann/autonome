@@ -227,7 +227,6 @@ _ROWS: list[tuple[str, str, str]] = [
     ("ft.nothing", "Nothing yet.", "Nada ainda."),
     ("ft.earlier", "{n} earlier entries", "{n} entradas anteriores"),
     # documents
-    ("dl.title", "Documents", "Documentos"),
     ("dl.total", "{total} documents", "{total} documentos"),
     ("dl.more", "{n} more", "mais {n}"),
     ("dl.subtitle", "Everything in this project’s memory, newest first.",
@@ -281,7 +280,6 @@ _ROWS: list[tuple[str, str, str]] = [
     ("sr.documents_n_plural", "{n} documents", "{n} documentos"),
     ("sr.nothing", "Nothing found.", "Nada encontrado."),
     # lab
-    ("lb.title", "Lab", "Laboratório"),
     ("lb.subtitle", "Which chunking strategy answers this project's questions best, on an eval set of {n} question.",
      "Qual estratégia de chunking responde melhor às perguntas deste projeto, num conjunto de avaliação de {n} pergunta."),
     ("lb.subtitle_plural",
