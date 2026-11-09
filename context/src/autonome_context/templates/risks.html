@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ t('nav.risks') }}{% endblock %}
+{% block main %}
+{% set active = risks|selectattr('doc.status', 'equalto', 'active')|list %}
+{% set archived = risks|rejectattr('doc.status', 'equalto', 'active')|list %}
+{% macro level(v) %}{{ t('rk.level_decides') if v == 'decides' else t('rk.level_shows') }}{% endmacro %}
+{# One risk: a row with Edit and Archive; Edit opens the form in place. #}
+{% macro risk(r) %}
+{% set c = r.doc %}
+<details class="conv" id="risk-{{ c.id }}">
+  <summary class="entry{{ ' entry--quiet' if c.status != 'active' }}">
+    <span class="entry__main">
+      <a class="entry__title" href="/ui/p/{{ project }}/documents/{{ c.id }}">{{ c.body.title }}</a>
+      <span class="entry__meta">{{ c|ref }} · {{ level(c.body.level) }} · v{{ c.version }} · {{ t('rk.edited', ago=c.updated_at|ago) }}{% if c.status not in ('active', 'archived') %} · {{ c.status }}{% endif %}<span class="conv__editing"> · <span class="accent">{{ t('rk.editing') }}</span></span></span>
+    </span>
+    <span class="row" style="gap: 4px">
+      {% if c.status == 'active' %}<span class="btn btn--link conv__edit">{{ t('rk.edit') }}</span>{% endif %}
+      <form method="post" action="/ui/p/{{ project }}/risks/{{ c.id }}"><button class="btn btn--ghost btn--sm" name="archive" value="1" type="submit">{{ t('rk.archive') if c.status == 'active' else t('rk.reactivate') }}</button></form>
+    </span>
+  </summary>
+  <div class="stack stack--sm">
+    <h3>{{ t('rk.where') }}</h3>
+    <p>{{ c.body.where }}</p>
+    <h3>{{ t('rk.what') }}</h3>
+    <p>{{ c.body.what_can_go_wrong }}</p>
+    <h3>{{ t('rk.protection') }}</h3>
+    {% if c.body.protection %}<div class="prose prose--sm">{{ c.body.protection|md }}</div>{% else %}<p class="empty">{{ t('rk.no_protection') }}</p>{% endif %}
+    <h3>{{ t('rk.controls') }}</h3>
+    {% if r.coverage.gap %}<p class="is-warn">{{ t('rk.gap') }}</p>{% endif %}
+    <ul>
+      {% for k in r.coverage.controls %}<li>{{ k.name }} · <span class="entry__meta">{{ t('rk.deterministic') if k.mark == 'deterministic' else t('rk.reviewer_only') }}</span></li>
+      {% else %}<li class="empty">{{ t('rk.no_controls') }}</li>{% endfor %}
+    </ul>
+    <h3>{{ t('rk.escapes') }}</h3>
+    <ul>
+      {% for e in r.escapes %}<li>{{ e.body.title }} · <span class="entry__meta">{{ e.body.source }} · {{ e.created_at|ago }}</span></li>
+      {% else %}<li class="empty">{{ t('rk.no_escapes') }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% if c.status == 'active' %}
+  <form class="stack stack--sm conv__form" method="post" action="/ui/p/{{ project }}/risks/{{ c.id }}">
+    <label class="label" for="rtitle-{{ c.id }}">{{ t('rk.title') }}</label><input class="input" type="text" name="title" id="rtitle-{{ c.id }}" value="{{ c.body.title }}">
+    <label class="label" for="rwhere-{{ c.id }}">{{ t('rk.where') }}</label><textarea class="textarea" name="where" id="rwhere-{{ c.id }}" rows="2">{{ c.body.where }}</textarea>
+    <label class="label" for="rwhat-{{ c.id }}">{{ t('rk.what') }}</label><textarea class="textarea" name="what_can_go_wrong" id="rwhat-{{ c.id }}" rows="3">{{ c.body.what_can_go_wrong }}</textarea>
+    <label class="label" for="rlevel-{{ c.id }}">{{ t('rk.level') }}</label>
+    <select class="input" name="level" id="rlevel-{{ c.id }}">
+      {% for lv in ('decides', 'shows') %}<option value="{{ lv }}"{% if c.body.level == lv %} selected{% endif %}>{{ level(lv) }}</option>{% endfor %}
+    </select>
+    <label class="label" for="rpaths-{{ c.id }}">{{ t('rk.paths') }}</label><textarea class="textarea" name="paths" id="rpaths-{{ c.id }}" rows="3">{{ c.body.paths|join('\n') }}</textarea>
+    <div class="row"><button class="btn btn--primary" type="submit">{{ t('rk.save_as', n=c.version + 1) }}</button></div>
+  </form>
+  {% endif %}
+</details>
+{% endmacro %}
+
+<div class="stack stack--lg" data-refresh="10">
+<div class="stack stack--lg" id="risks-live" data-live>
+<header class="page-head">
+  <div class="page-head__text"><h1>{{ t('nav.risks') }}</h1>
+    <p class="subtitle">{{ t('rk.subtitle') }}</p></div>
+</header>
+
+{% if proposed %}
+<section>
+  <h2 class="is-warn">{{ t('rk.proposed') }} <span class="n">{{ proposed|length }}</span></h2>
+  <div class="entries">
+    {% for c in proposed %}
+    <a class="entry" href="/ui/p/{{ project }}/documents/{{ c.id }}">
+      <span class="entry__main"><span class="entry__title">{{ c.body.title }}</span><span class="entry__meta">{{ c|ref }} · {{ level(c.body.level) }}</span></span>
+      <span class="entry__side accent">{{ t('rk.review') }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section>
+  <h2>{{ t('rk.active') }} <span class="n">{{ active|length }}</span></h2>
+  <div class="entries">{% for r in active %}{{ risk(r) }}{% else %}<p class="empty">{{ t('rk.none') }}</p>{% endfor %}</div>
+</section>
+
+{% if archived %}
+<section>
+  <h2>{{ t('rk.archived') }} <span class="n">{{ archived|length }}</span></h2>
+  <div class="entries">{% for r in archived %}{{ risk(r) }}{% endfor %}</div>
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

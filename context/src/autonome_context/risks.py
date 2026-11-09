@@ -9,6 +9,7 @@ from typing import Literal
 from psycopg import AsyncConnection
 
 from . import store
+from .gates import GateConfig
 from .rules import Forbidden
 
 LEVELS = ("decides", "shows")
@@ -107,6 +108,51 @@ async def escape_counts(conn: AsyncConnection, project: str) -> dict:
         for r in b.get("risks") or []:
             by_risk[r] = by_risk.get(r, 0) + 1
     return {"by_risk": by_risk, "by_source": by_source, "no_risk": no_risk}
+
+
+def _literal_prefix(glob: str) -> str:
+    return re.split(r"[*?\[]", glob, maxsplit=1)[0]
+
+
+def _globs_meet(a: str, b: str) -> bool:
+    """Whether two path globs can name the same file: one matches the other, or one's fixed prefix leads the other's."""
+    if fnmatchcase(a, b) or fnmatchcase(b, a):
+        return True
+    pa, pb = _literal_prefix(a), _literal_prefix(b)
+    if not pa or not pb:  # a glob that starts with a wildcard (**/*.py) only meets what it matches, never by prefix
+        return False
+    return pa.startswith(pb) or pb.startswith(pa)
+
+
+async def coverage(conn: AsyncConnection, project: str, risk: dict) -> dict:
+    """What protects a risk: `controls` (gates whose `when` meets one of its paths, or with no `when`, marked
+    deterministic; active conventions of its layers and features, marked reviewer-only) and `gap`, true when no gate
+    with a `when` meets its paths."""
+    body = risk["body"]
+    paths = body.get("paths") or []
+    cfg_doc = await store.latest_of_type(conn, project, "gate_config")
+    try:
+        gates = GateConfig.from_yaml(cfg_doc["body"]["yaml"]).gates if cfg_doc else []
+    except Exception:  # an unreadable config (yaml or schema) leaves no gate to count
+        gates = []
+    controls, gap = [], True
+    for g in gates:
+        by_when = any(_globs_meet(w, p) for w in g.when for p in paths)
+        if by_when or not g.when:
+            controls.append({"kind": "gate", "name": g.name, "mark": "deterministic"})
+        if by_when:
+            gap = False
+    layers, features = set(risk.get("layers") or []), set(body.get("features") or [])
+    for c in await store.list_documents(conn, project, type="convention", status="active", limit=500):
+        if layers & set(c["layers"] or []) or (c.get("feature") and c["feature"] in features):
+            controls.append({"kind": "convention", "name": c["body"]["title"], "id": c["id"], "mark": "reviewer"})
+    return {"controls": controls, "gap": gap}
+
+
+async def escapes_of(conn: AsyncConnection, project: str, risk_id: int) -> list[dict]:
+    """The escapes tied to a risk, most recent first."""
+    docs = await store.list_documents(conn, project, type="escape", limit=None)
+    return [d for d in docs if risk_id in (d["body"].get("risks") or [])]
 
 
 async def risks_for(conn: AsyncConnection, project: str, paths: list[str] = (), features: list[str] = ()) -> list[dict]:

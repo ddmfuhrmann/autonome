@@ -23,7 +23,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from . import cards, evaluation, i18n, insights, plans, rules, services, settings_form, settings_proposal, store
+from . import cards, evaluation, i18n, insights, plans, risks, rules, services, settings_form, settings_proposal, store
 from .chunking import DEFAULT_STRATEGY, STRATEGIES
 from .gates import (DEFAULT_MODELS, Budget, Check, Gate, GateConfig, HoldBeforeMerge,
                     Merge, Retries, Review, ReviewAfterMerge, RoleModel, Schedule, SmokeTest, TaskSize, Triage)
@@ -742,7 +742,7 @@ async def document_page(request: Request) -> Response:
 
 
 NAV_SECTION = {"wave": "waves", "plan": "waves", "task": "queue", "convention": "conventions",
-               "gate_config": "settings"}
+               "risk": "risks", "gate_config": "settings"}
 
 
 async def _wave(conn, wave: dict) -> dict:
@@ -1501,6 +1501,46 @@ async def convention_edit(request: Request) -> Response:
     return RedirectResponse(f"/ui/p/{project}/conventions", status_code=303)
 
 
+async def risks_page(request: Request) -> Response:
+    project = request.path_params["project"]
+    pool, _ = await services.get()
+    async with pool.connection() as conn:
+        docs = await store.list_documents(conn, project, type="risk", limit=500)
+        shown = []
+        for r in docs:
+            if r["status"] == "proposed":
+                continue
+            shown.append({"doc": r, "coverage": await risks.coverage(conn, project, r),
+                          "escapes": await risks.escapes_of(conn, project, r["id"])})
+    proposed = [r for r in docs if r["status"] == "proposed"]
+    return await render(request, "risks.html", risks=shown, proposed=proposed)
+
+
+async def risk_edit(request: Request) -> Response:
+    project, doc_id = request.path_params["project"], int(request.path_params["doc_id"])
+    form = await request.form()
+    pool, indexer = await services.get()
+    async with pool.connection() as conn:
+        doc = await store.get_document(conn, doc_id)
+        if not doc or doc["project"] != project or doc["type"] != "risk":
+            return Response("not found", status_code=404)
+        if form.get("archive"):
+            await store.set_status(conn, doc_id, "archived" if doc["status"] == "active" else "active")
+        else:
+            paths = [p.strip() for p in str(form.get("paths", "")).replace(",", "\n").splitlines() if p.strip()]
+            try:
+                async with conn.transaction():
+                    body = await risks.validate(
+                        conn, project, title=str(form.get("title", "")), where=str(form.get("where", "")),
+                        what_can_go_wrong=str(form.get("what_can_go_wrong", "")),
+                        features=doc["body"].get("features") or [], paths=paths, level=str(form.get("level", "")),
+                        protection=doc["body"].get("protection", ""))
+                    await store.add_version(conn, indexer, doc_id, {**doc["body"], **body})
+            except rules.Forbidden as e:
+                return Response(str(e), status_code=400)
+    return RedirectResponse(f"/ui/p/{project}/risks", status_code=303)
+
+
 async def queue_pause(request: Request) -> Response:
     """Pause the project's queue from the UI; the runner stops the task in progress and keeps it."""
     project = request.path_params["project"]
@@ -1683,5 +1723,7 @@ def routes() -> list:
         Route("/ui/p/{project}/documents/{doc_id:int}/after-merge-review", after_merge, methods=["POST"]),
         Route("/ui/p/{project}/conventions", conventions_page, methods=["GET", "POST"]),
         Route("/ui/p/{project}/conventions/{doc_id:int}", convention_edit, methods=["POST"]),
+        Route("/ui/p/{project}/risks", risks_page, methods=["GET"]),
+        Route("/ui/p/{project}/risks/{doc_id:int}", risk_edit, methods=["POST"]),
         Mount("/static", StaticFiles(directory=_HERE / "static"), name="static"),
     ]

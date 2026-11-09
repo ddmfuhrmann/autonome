@@ -53,12 +53,12 @@ def pages(client, project, run_db, indexer):  # noqa: F811
         "home": "/ui", "documents": f"{base}/documents", "approvals": f"{base}/approvals", "waves": f"{base}/waves",
         "wave": f"{base}/documents/{wave}", "plan": f"{base}/documents/{plan}", "features": f"{base}/features",
         "feature": f"{base}/features/links", "document": f"{base}/documents/{handoff}", "insights": f"{base}/insights",
-        "conventions": f"{base}/conventions", "triage": f"{base}/triage",
+        "conventions": f"{base}/conventions", "triage": f"{base}/triage", "risks": f"{base}/risks",
     }
 
 
 READ_PAGES = ["home", "documents", "approvals", "waves", "wave", "plan", "features", "feature", "document", "insights",
-              "conventions", "triage"]
+              "conventions", "triage", "risks"]
 
 
 @pytest.mark.parametrize("name", READ_PAGES)
