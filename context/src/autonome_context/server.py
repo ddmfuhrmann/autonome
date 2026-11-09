@@ -304,8 +304,14 @@ async def _detail(conn, kind: str, doc: dict) -> str:
         return plans.plan_summary(doc)
     if kind == "after_merge":
         ends = (b.get("after_merge_review") or {}).get("loose_ends") or []
-        return (f"Merged as {str(last.get('merged_sha', ''))[:10]}. Spec: {_cut(b.get('spec'), 800)}"
-                + ("\nLeft open at merge:\n" + "\n".join(f"- {_cut(e, 400)}" for e in ends) if ends else ""))
+        sha = str(last.get("merged_sha", ""))[:10]
+        gates = await store.last_gate_results(conn, doc["id"])
+        return "\n".join(filter(None, [
+            f"Review after merge: feature {doc['feature']} is in review_after_merge.",
+            f"Merged as {sha}; look at it with: git show {sha}" if sha else "",
+            "Gates of the last run: " + ", ".join(f"{g['gate']} {'passed' if g['passed'] else 'failed'}" for g in gates) if gates else "",
+            "Left open at merge:\n" + "\n".join(f"- {_cut(e, 400)}" for e in ends) if ends else "",
+            f"Spec: {_cut(b.get('spec'), 800)}"]))
     if kind == "decision":
         answers = (b.get("triage") or {}).get("answers") or {}
         return "\n".join(filter(None, [

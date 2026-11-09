@@ -1347,6 +1347,8 @@ async def approvals_page(request: Request) -> Response:
                 item["plan"] = await store.get_document(conn, doc["body"]["plan_id"])
                 item["gate_failures"] = sum(not g["passed"] for g in await store.gate_runs(conn, task_id=doc["id"], limit=200))
                 item["last"] = (doc["body"].get("runs") or [None])[-1]
+                if item["kind"] == "after_merge":
+                    item["gates"] = await store.last_gate_results(conn, doc["id"])
                 if doc["status"] == "blocked":
                     item["failed_gate"] = next((g for g in await store.gate_runs(conn, task_id=doc["id"], limit=50)
                                                 if not g["passed"]), None)

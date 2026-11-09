@@ -359,6 +359,38 @@ def test_after_merge_review_merges_then_waits_to_be_reviewed_and_a_fix_is_a_new_
     assert "Needs a fix" in client.get(f"/ui/p/{project}/documents/{second}").text
 
 
+def test_an_after_merge_item_says_why_it_came_and_what_to_check(client, project, run_db, indexer):
+    from autonome_context import server
+
+    async def go(conn):
+        await add_feature(conn, project, "wallet")
+        async with conn.transaction():
+            await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": "review_after_merge: {features: [wallet*]}\n"})
+        plan_id = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
+            title="Wallet", goal="g", tasks=[TaskSpec(title="Debit", spec="debit the wallet")]))
+        [task] = await plans.approve(conn, indexer, plan_id)
+        await store.record_gate_runs(conn, project, "old", [{"gate": "lint", "passed": False, "duration_ms": 1}], task_id=task)
+        await store.record_gate_runs(conn, project, "last", [{"gate": "lint", "passed": True, "duration_ms": 1},
+                                                             {"gate": "test", "passed": True, "duration_ms": 2}], task_id=task)
+        await conn.commit()
+        return task
+    task = run_db(go)
+    client.post(f"/api/tasks/{task}/transition", json={"to": "running"})
+    r = client.post(f"/api/tasks/{task}/transition", json={"to": "done", "run": {"outcome": "merged", "merged_sha": "a3f9c1e0d4b5"}})
+    assert r.status_code == 200
+
+    [item] = [i for i in run_db(lambda c: server.approvals_list(project)) if i["kind"] == "after_merge"]
+    detail = item["detail"]
+    assert detail.startswith("Review after merge: feature wallet is in review_after_merge.")
+    assert "git show a3f9c1e0d4" in detail
+    assert "Gates of the last run: lint passed, test passed" in detail
+    assert detail.index("Gates of the last run") < detail.index("Spec: debit the wallet")
+
+    page = client.get(f"/ui/p/{project}/approvals?kind=after_merge").text
+    assert "feature wallet is in review_after_merge" in page and "git show a3f9c1e0d4" in page
+    assert re.search(r"<details><summary[^>]*>Spec</summary>.*debit the wallet", page, re.S)
+
+
 def test_a_running_task_shows_what_its_session_is_doing(client, project, run_db, indexer, monkeypatch):
     from autonome_context import store as store_mod
 

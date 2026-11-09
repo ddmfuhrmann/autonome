@@ -868,10 +868,22 @@ async def gate_runs(
                where (%(project)s::text is null or p.slug = %(project)s)
                  and (%(session)s::text is null or g.session_id = %(session)s)
                  and (%(task)s::bigint is null or g.task_id = %(task)s)
-               order by g.created_at desc limit %(limit)s""",
+               order by g.created_at desc, g.id desc limit %(limit)s""",
             {"project": project, "session": session_id, "task": task_id, "limit": limit},
         )
         return await cur.fetchall()
+
+
+async def last_gate_results(conn: AsyncConnection, task_id: int) -> list[dict]:
+    """The gates of the task's last execution (the session of its newest gate run), each with its latest result."""
+    runs = await gate_runs(conn, task_id=task_id, limit=200)  # newest first
+    if not runs:
+        return []
+    latest: dict[str, dict] = {}
+    for r in runs:
+        if r["session_id"] == runs[0]["session_id"]:
+            latest.setdefault(r["gate"], r)
+    return list(reversed(latest.values()))
 
 
 # --- live session events --------------------------------------------------------------------------

@@ -75,10 +75,14 @@
       <p class="footnote">{{ item.tasks_count if item.tasks_count is defined else d.body.tasks|length }} tasks{% if d.body.gates %} · adds gates {{ d.body.gates|map(attribute='name')|join(', ') }}{% endif %}{% if d.body.conventions %} · adds conventions {{ d.body.conventions|map(attribute='title')|join(', ') }}{% endif %}</p>
     {% elif item.kind == 'after_merge' %}{% set run = (d.body.runs or [none])[-1] %}
       {% set ends = (d.body.after_merge_review or {}).loose_ends or [] %}
+      <p><strong>Review after merge:</strong> feature {{ d.feature }} is in review_after_merge.</p>
+      {% if run and run.merged_sha %}<p class="muted" style="font-size: 13px">Look at the change with <span class="mono">git show {{ run.merged_sha[:10] }}</span></p>{% endif %}
+      {% if item.gates %}<ul class="gates">{% for g in item.gates %}<li>{{ ui.st('passed' if g.passed else 'failed', sm=true) }}{{ g.gate }}</li>{% endfor %}</ul>{% endif %}
       {% if ends %}<div class="callout callout--hold"><div><strong>Left open at merge</strong><ul>{% for e in ends %}<li>{{ e }}</li>{% endfor %}</ul></div></div>{% endif %}
       <p class="muted" style="font-size: 13px">Merged{% if run and run.merged_sha %} as <span class="mono">{{ run.merged_sha[:7] }}</span>{% endif %}; review when you like. Nothing waits on it.
         {% if run and run.review %}Reviewer: {{ run.review.verdict }}{% if run.review.findings %} · {{ run.review.findings|length }} note{{ 's' if run.review.findings|length > 1 }}{% endif %}.{% endif %}
         Gates: {{ item.gate_failures }} failure{{ 's' if item.gate_failures != 1 }} before green.</p>
+      {% if d.body.spec %}<details><summary class="muted" style="cursor: pointer; font-size: 13px">Spec</summary><div class="prose prose--sm">{{ d.body.spec|md }}</div></details>{% endif %}
       {% if run and run.diff %}<details><summary class="muted" style="cursor: pointer; font-size: 13px">Diff{% if run.diff_stat %} · {{ run.diff_stat.strip().splitlines()[-1] }}{% endif %}</summary>{{ ui.diff(run.diff, open_files=0) }}</details>{% endif %}
       <div class="decision__actions">
         <form method="post" action="/ui/p/{{ project }}/documents/{{ d.id }}/after-merge-review"><input type="hidden" name="next" value="{{ here }}"><button class="btn btn--approve" name="verdict" value="reviewed" type="submit">Looks right</button></form>
