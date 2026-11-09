@@ -25,6 +25,30 @@
 </header>
 <div class="twocol">
   <article>
+    {% if card %}
+    <section id="decision-card">
+      <h2>{{ t('card.did') }}</h2>
+      <div class="prose">{{ card.fez|mdi }}</div>
+      {% if card.por_que %}
+      <h2>{{ t('card.why') }}</h2>
+      <div class="prose">{{ card.por_que|md }}</div>
+      {% endif %}
+      {% if card.pedia.acceptance or card.pedia.out_of_scope %}
+      <h2>{{ t('card.asked') }}</h2>
+      <div class="prose">
+        {% if card.pedia.acceptance %}<p>{{ t('card.acceptance') }}</p><ul>{% for a in card.pedia.acceptance %}<li>{{ a|mdi }}</li>{% endfor %}</ul>{% endif %}
+        {% if card.pedia.out_of_scope %}<p>{{ t('card.out_of_scope') }}</p><ul>{% for a in card.pedia.out_of_scope %}<li>{{ a|mdi }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      {% endif %}
+      {% if card.motivo_triage %}
+      <h2>{{ t('card.triage') }}</h2>
+      <div class="prose"><ul>{% for r in card.motivo_triage %}<li>{{ r }}</li>{% endfor %}</ul></div>
+      {% endif %}
+      <h2>{{ t('card.effects') }}</h2>
+      <dl class="kv">{% for e in card.efeitos %}<dt>{{ e.label }}</dt><dd>{{ e.text }}</dd>{% endfor %}</dl>
+      {% if card.veredito %}<p>{{ t('card.verdict_label') }}: {{ card.veredito }}</p>{% endif %}
+    </section>
+    {% endif %}
     {% if doc.type == 'decision' and doc.body.human_choice %}
     <section>
       <h2>{{ t('doc.human_choice') }}</h2>

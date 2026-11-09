@@ -23,7 +23,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from . import evaluation, i18n, insights, plans, rules, services, settings_form, settings_proposal, store
+from . import cards, evaluation, i18n, insights, plans, rules, services, settings_form, settings_proposal, store
 from .chunking import DEFAULT_STRATEGY, STRATEGIES
 from .gates import (DEFAULT_MODELS, Budget, Check, Gate, GateConfig, HoldBeforeMerge,
                     Merge, Retries, Review, ReviewAfterMerge, RoleModel, Schedule, SmokeTest, TaskSize, Triage)
@@ -721,8 +721,12 @@ async def document_page(request: Request) -> Response:
             return Response("not found", status_code=404)
         links = await store.links_of(conn, doc["id"])
         in_wave = await plans.wave_of(conn, doc) if doc["type"] == "plan" else None
-        ctx = {"doc": doc, "links": links, "in_wave": in_wave, "actions": actions(doc, in_wave, i18n.lang_of(await _gate_config(conn, project))),
+        cfg = await _gate_config(conn, project)
+        lang = i18n.lang_of(cfg)
+        ctx = {"doc": doc, "links": links, "in_wave": in_wave, "actions": actions(doc, in_wave, lang),
                "nav_section": NAV_SECTION.get(doc["type"], "documents")}
+        if doc["type"] == "decision":
+            ctx["card"] = cards.decision_card(doc, cfg.triage.reject_at if cfg and cfg.triage else None, lang)
         if doc["type"] == "wave":
             return await render(request, "wave.html", **ctx, **await _wave(conn, doc))
         if doc["type"] == "plan":
