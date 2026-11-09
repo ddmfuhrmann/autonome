@@ -355,8 +355,23 @@ export function runnerStatusBody(triageKey: boolean): { triage_key: boolean } {
   return { triage_key: triageKey };
 }
 
+/** A risk whose controls or escapes changed since its protection text was written. `basis` is sent back with the new text. */
+export interface StaleRisk {
+  id: number;
+  title: string;
+  where: string;
+  what_can_go_wrong: string;
+  controls: { kind: string; name: string; mark: string }[];
+  gap: boolean;
+  escapes: { title: string; source: string }[];
+  basis: string;
+}
+
 export const context = {
   health: () => call<{ status: string }>("/health"),
+  staleRisks: (project: string) => call<StaleRisk[]>(`/api/projects/${project}/risks/stale`),
+  putProtection: (riskId: number, body: { protection: string; basis: string }) =>
+    call<{ document_id: number }>(`/api/risks/${riskId}/protection`, { method: "PUT", body: JSON.stringify(body) }),
   /** One agent session's cost, for the roles outside the task's runs. Best effort: a record that does not
    * land never fails the work it measures. */
   spend: (project: string, role: string, cost_usd: number, ids: { task_id?: number; plan_id?: number; feature?: string | null } = {}) =>

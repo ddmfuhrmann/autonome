@@ -24,6 +24,7 @@ const SATISFIED_DIFF_CAP = 20_000;
 const RULE_DIFF_CAP = 4_000;
 import { isUsageLimit, UsageLimitError, untilReset } from "./limits.js";
 import { retroFinishedWaves } from "./retro.js";
+import { updateProtections } from "./risks.js";
 import { EventStream, fromMessage } from "./events.js";
 import { gh as realGh, openPr, prOpenedRun, prState, PrError, type Gh } from "./pr.js";
 
@@ -54,7 +55,9 @@ export interface RunOptions {
   /** Tests replace the agent sessions and Jev's API with fakes. */
   seams?: { query?: typeof query; preflight?: typeof preflight; ask?: typeof askJev; runTask?: (task: Task, opts: RunOptions) => Promise<Run | undefined>;
     gates?: JudgeSeams["gates"]; handoff?: typeof writeHandoff; review?: typeof review; staff?: typeof runStaff; commitWip?: typeof commitWip; codeLines?: typeof codeLines;
-    gh?: Gh; docs?: (repo: string, project: string, args: string[], log: RunOptions["log"], signal?: AbortSignal) => void | Promise<void> };
+    gh?: Gh; docs?: (repo: string, project: string, args: string[], log: RunOptions["log"], signal?: AbortSignal) => void | Promise<void>;
+    /** The protection text of the risks, rewritten once per drain; by default skipped when `docs` is faked. */
+    risks?: (opts: RunOptions) => void | Promise<void> };
   /** The background docs of this run; made on first use. */
   docsQueue?: DocsQueue;
   /** Ceiling for waiting on pending docs before leaving (ms); tests shorten it. */
@@ -457,8 +460,25 @@ export class DocsQueue {
     this.running.set(feature, p);
   }
 
+  /** The risks' protection text, once for the docs this drain writes. A failure only logs. */
+  private launchRisks(): void {
+    const seam = this.opts.seams?.risks ?? (this.opts.seams?.docs ? undefined : async (o: RunOptions) => { await updateProtections(o); });
+    if (this.closed || !seam || this.running.has(RISKS_KEY)) return;
+    const p = (async () => {
+      try {
+        await seam(this.opts);
+      } catch (e) {
+        this.opts.log(`  risks update failed: ${String(e)}`);
+      } finally {
+        this.running.delete(RISKS_KEY);
+      }
+    })();
+    this.running.set(RISKS_KEY, p);
+  }
+
   /** Writes the marked docs and waits for them up to the ceiling, then kills what is left. */
   async drain(): Promise<void> {
+    if (this.marked.size) this.launchRisks();
     for (const feature of this.marked) this.launch(feature);
     this.marked.clear();
     if (!this.running.size) return;
@@ -482,6 +502,7 @@ export class DocsQueue {
 
 /** How long the runner waits for pending docs before it leaves, in ms. */
 const DOCS_WAIT_MS = 5 * 60_000;
+const RISKS_KEY = "\0risks";
 
 const docsQueue = (opts: RunOptions): DocsQueue => (opts.docsQueue ??= new DocsQueue(opts));
 

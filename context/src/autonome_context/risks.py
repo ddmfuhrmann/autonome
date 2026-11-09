@@ -2,6 +2,7 @@
 the human adopts (proposed -> active), like a convention. Active risks are matched to the work by the
 paths (globs) and features they name."""
 
+import hashlib
 import re
 from fnmatch import fnmatchcase
 from typing import Literal
@@ -165,3 +166,37 @@ async def risks_for(conn: AsyncConnection, project: str, paths: list[str] = (), 
         if by_feature or by_path:
             out.append(doc)
     return out
+
+
+def basis_of(cov: dict, escapes: list[dict]) -> str:
+    """A fingerprint of what the protection text describes: the controls that cover the risk and its escapes."""
+    parts = [f"{c['kind']}:{c['name']}" for c in cov["controls"]] + [f"gap:{cov['gap']}"] + [f"escape:{e['id']}" for e in escapes]
+    return hashlib.sha256("\n".join(sorted(parts)).encode()).hexdigest()[:16]
+
+
+async def stale_protections(conn: AsyncConnection, project: str) -> list[dict]:
+    """The active risks whose controls or escapes changed since their protection text was written (or that never
+    had one), with what the docs role needs to write it again."""
+    out = []
+    for doc in await store.list_documents(conn, project, type="risk", status="active", limit=500):
+        cov = await coverage(conn, project, doc)
+        escapes = await escapes_of(conn, project, doc["id"])
+        basis = basis_of(cov, escapes)
+        if doc["body"].get("protection_basis") == basis:
+            continue
+        b = doc["body"]
+        out.append({"id": doc["id"], "title": b["title"], "where": b["where"], "what_can_go_wrong": b["what_can_go_wrong"],
+                    "controls": cov["controls"], "gap": cov["gap"],
+                    "escapes": [{"title": e["body"]["title"], "source": e["body"]["source"]} for e in escapes],
+                    "basis": basis})
+    return out
+
+
+async def set_protection(conn: AsyncConnection, indexer, risk_id: int, protection: str, basis: str) -> int:
+    """A new version of the risk with the text and the basis it was written from. Call inside a transaction."""
+    doc = await store.get_document(conn, risk_id)
+    if not doc or doc["type"] != "risk":
+        raise LookupError(risk_id)
+    body = {**doc["body"], "protection": _text("protection", protection), "protection_basis": _text("basis", basis)}
+    await store.add_version(conn, indexer, risk_id, body)
+    return risk_id

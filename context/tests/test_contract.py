@@ -5,7 +5,7 @@ side drops or renames fails a gate instead of answering 422 in a live run."""
 import json
 from pathlib import Path
 
-from autonome_context.api import _JEV, AlreadySatisfied, PrOpened, RevisionVerdict, RunnerStatus, Screening, StaffRevision, TriageVerdict
+from autonome_context.api import _JEV, AlreadySatisfied, PrOpened, Protection, RevisionVerdict, RunnerStatus, Screening, StaffRevision, TriageVerdict
 from autonome_context.plans import SmokeTestResult
 
 CONTRACT = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "runner-context.json").read_text())
@@ -67,3 +67,13 @@ def test_the_per_rule_verdict_body_passes_the_endpoint_model():
     v = TriageVerdict.model_validate(CONTRACT["triage_verdict_per_rule"]["body"])
     assert v.skipped == ["contradicts_acceptance_21"]
     assert "contradicts_acceptance_2" in v.answers
+
+
+def test_the_risk_protection_body_passes_the_endpoint_model():
+    p = Protection.model_validate(CONTRACT["risk_protection"]["body"])
+    assert p.basis == CONTRACT["risk_protection"]["item"]["basis"]
+
+
+def test_the_stale_risks_body_has_what_the_runner_reads():
+    for r in CONTRACT["risks_stale"]["body"]:
+        assert {"id", "title", "where", "what_can_go_wrong", "controls", "gap", "escapes", "basis"} <= set(r)

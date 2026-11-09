@@ -105,5 +105,20 @@
     "about": "Sent at the start of a run: only whether the Jev key was found, never the key.",
     "item": {"key_found": true},
     "body": {"triage_key": true}
+  },
+  "risks_stale": {
+    "endpoint": "GET /api/projects/{project}/risks/stale",
+    "about": "The active risks whose controls or escapes changed since their protection text; `basis` goes back with the new text.",
+    "body": [{
+      "id": 41, "title": "Charges twice", "where": "Checkout", "what_can_go_wrong": "A customer is charged twice",
+      "controls": [{"kind": "gate", "name": "context", "mark": "deterministic"}, {"kind": "convention", "name": "Idempotent charges", "id": 7, "mark": "reviewer"}],
+      "gap": false, "escapes": [{"title": "Double charge after retry", "source": "reported"}], "basis": "0f3a9c1d2b4e6a58"
+    }]
+  },
+  "risk_protection": {
+    "endpoint": "PUT /api/risks/{id}/protection",
+    "about": "The text the docs role wrote for a risk and the basis it was written from.",
+    "item": {"risk_id": 41, "protection": "Every charge is checked by the context tests and the reviewer reads the idempotency rule. One double charge got through after a retry.", "basis": "0f3a9c1d2b4e6a58"},
+    "body": {"protection": "Every charge is checked by the context tests and the reviewer reads the idempotency rule. One double charge got through after a retry.", "basis": "0f3a9c1d2b4e6a58"}
   }
 }

@@ -126,6 +126,36 @@ async def post_pause(request: Request) -> JSONResponse:
     return _json({"paused": paused})
 
 
+class Protection(BaseModel):
+    """The docs role's text for a risk, with the basis (from the stale list) it was written from."""
+    model_config = ConfigDict(extra="forbid")
+    protection: str
+    basis: str
+
+
+async def get_stale_risks(request: Request) -> JSONResponse:
+    pool, _ = await services.get()
+    async with pool.connection() as conn:
+        return _json(await risks.stale_protections(conn, request.path_params["project"]))
+
+
+async def put_protection(request: Request) -> JSONResponse:
+    try:
+        body = Protection.model_validate(await request.json())
+    except ValidationError as e:
+        return _json({"error": str(e)}, 400)
+    pool, indexer = await services.get()
+    async with pool.connection() as conn:
+        try:
+            async with conn.transaction():
+                doc_id = await risks.set_protection(conn, indexer, request.path_params["doc_id"], body.protection, body.basis)
+        except LookupError:
+            return _json({"error": "risk not found"}, 404)
+        except rules.Forbidden as e:
+            return _json({"error": str(e)}, 400)
+    return _json({"document_id": doc_id})
+
+
 class RunnerStatus(BaseModel):
     """Only a boolean: the Jev key itself never reaches the context."""
     model_config = ConfigDict(extra="forbid")
@@ -847,6 +877,8 @@ def routes() -> list:
     return [
         Route("/api/projects/{project}/insights", get_insights),
         Route("/api/projects/{project}/state", project_state),
+        Route("/api/projects/{project}/risks/stale", get_stale_risks),
+        Route("/api/risks/{doc_id:int}/protection", put_protection, methods=["PUT"]),
         Route("/api/projects/{project}/tasks", post_task, methods=["POST"]),
         Route("/api/projects/{project}/features", get_features),
         Route("/api/projects/{project}/features/{feature}/dossier", feature_dossier),

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runnerStatusBody, type Run } from "./context.js";
+import { context, type StaleRisk } from "./context.js";
 import { prOpenedRun } from "./pr.js";
 import { testerResult } from "./smoke-test.js";
 import { revisionBody, screeningBody, verdictBody } from "./triage-run.js";
@@ -57,4 +58,23 @@ test("the revision verdict body matches the contract, state included", () => {
 test("the per-rule verdict body matches the contract: one answer per rule and what the cap skipped", () => {
   const c = CONTRACT.triage_verdict_per_rule;
   assert.deepEqual(verdictBody(c.item, c.judgment), c.body);
+});
+
+test("the risk endpoints match the contract: the stale list the runner reads and the protection body it sends", async () => {
+  const real = globalThis.fetch;
+  const calls: { method?: string; body?: string }[] = [];
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    calls.push({ method: init?.method, body: init?.body as string | undefined });
+    return new Response(JSON.stringify(init?.method === "PUT" ? { document_id: 1 } : CONTRACT.risks_stale.body), { headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const stale: StaleRisk[] = await context.staleRisks("p");
+    assert.deepEqual(stale, CONTRACT.risks_stale.body);
+    const c = CONTRACT.risk_protection;
+    await context.putProtection(c.item.risk_id, { protection: c.item.protection, basis: c.item.basis });
+    assert.deepEqual(JSON.parse(calls[1].body!), c.body);
+    assert.equal(calls[1].method, "PUT");
+  } finally {
+    globalThis.fetch = real;
+  }
 });

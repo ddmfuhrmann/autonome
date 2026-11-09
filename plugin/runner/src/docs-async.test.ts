@@ -90,3 +90,23 @@ test("a failing doc only logs", async () => {
   await q.drain();
   assert.ok(log.some((l) => l.includes("docs update failed: Error: boom")));
 });
+
+test("after a merge the risks seam runs once per drain, even with many marked features", async () => {
+  let risks = 0;
+  const { q } = queue(async () => {});
+  (q as unknown as { opts: RunOptions }).opts.seams!.risks = async () => { risks++; };
+  q.start("f");
+  q.start("other");
+  await q.drain();
+  assert.equal(risks, 1);
+  await q.drain(); // nothing merged since: no second run
+  assert.equal(risks, 1);
+});
+
+test("a failing risks seam only logs and the drain ends", async () => {
+  const { q, log } = queue(async () => {});
+  (q as unknown as { opts: RunOptions }).opts.seams!.risks = async () => { throw new Error("boom"); };
+  q.start("f");
+  await q.drain();
+  assert.ok(log.some((l) => l.includes("risks update failed: Error: boom")));
+});
