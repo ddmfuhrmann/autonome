@@ -126,6 +126,15 @@ def task_diff_fact(base: str | None) -> str:
             f"(files: `git diff --name-only {base}..HEAD`); nothing before {base} is the task's.")
 
 
+def changed_paths(cwd: str, base: str | None) -> list[str]:
+    """The files the session changed, from git: the task's commits since `base`, else the uncommitted ones."""
+    try:
+        out = common.git(cwd, "diff", "--name-only", f"{base}..HEAD") if base else common.git(cwd, "diff", "--name-only", "HEAD")
+    except OSError:
+        return []
+    return [p for p in (out or "").splitlines() if p.strip()]
+
+
 def main(payload_path: str) -> None:
     event = json.loads(Path(payload_path).read_text())
     cwd = event.get("cwd") or os.getcwd()
@@ -134,7 +143,8 @@ def main(payload_path: str) -> None:
                     "\n\n".join(filter(None, [gate_facts(event["session_id"]), task_diff_fact(event.get("base"))])),
                     event.get("task_id"))
     handoff.update(project=common.project_slug(cwd), session_id=event["session_id"],
-                   commit_sha=common.git(cwd, "rev-parse", "HEAD") or None)
+                   commit_sha=common.git(cwd, "rev-parse", "HEAD") or None,
+                   paths=changed_paths(cwd, event.get("base")))
     result = common.send_json("/api/handoffs", {
         "handoff": handoff,
         "task_id": event.get("task_id"),

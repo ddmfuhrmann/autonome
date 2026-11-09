@@ -10,6 +10,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 import write_handoff  # noqa: E402
 from autonome import common  # noqa: E402
 
+def _git(repo, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, check=True,
+                   capture_output=True)
+
+
+def test_changed_paths_are_the_tasks_commits_with_a_base_and_the_uncommitted_files_without(tmp_path):
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "main.txt").write_text("1")
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-qm", "main")
+    base = common.git(tmp_path, "rev-parse", "HEAD")
+    (tmp_path / "task.txt").write_text("2")
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-qm", "task")
+    (tmp_path / "main.txt").write_text("changed, not committed")
+
+    assert write_handoff.changed_paths(str(tmp_path), base) == ["task.txt"]
+    assert write_handoff.changed_paths(str(tmp_path), None) == ["main.txt"]
+
+
+def test_changed_paths_are_empty_when_git_fails(tmp_path):
+    assert write_handoff.changed_paths(str(tmp_path), "nope") == []
+    assert write_handoff.changed_paths(str(tmp_path / "missing"), None) == []
+
+
 CATALOG = [
     {"slug": "runner", "description": "Runs approved tasks", "paths": ["plugin/runner/src/**"]},
     {"slug": "triage", "description": "Judges deviations", "paths": ["plugin/runner/src/triage.ts"]},

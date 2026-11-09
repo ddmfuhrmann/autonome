@@ -55,3 +55,4 @@ class Handoff(BaseModel):
     friction: list[str] = []
     adherence_score: float | None = Field(default=None, ge=0, le=1)
     commit_sha: str | None = None
+    paths: list[str] = Field(default=[], description="files the session changed, from git (set by the hook, not the writer)")

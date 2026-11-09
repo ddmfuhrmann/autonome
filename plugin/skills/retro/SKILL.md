@@ -23,6 +23,9 @@ What `insights_get` gives you, beyond adherence and gates:
 - `spent`: tokens and cost, and the costliest tasks with their review rounds.
 - `heavy_conventions`: active conventions taking more than a quarter of the session briefing.
 - `oversize_tasks`: merged tasks whose diff went over `task_size.max_lines` (code lines, tests and docs not counted).
+- `risks`: per active risk (`risk_id`, `title`), the `escapes` since the last wave began (what got past
+  after merge, each with `escape_id`, `source` and `source_id`) and `gap`: `true` when no gate with a `when`
+  covers the risk's paths.
 - `convention_effects`: per active convention, what it targets before and after its adoption
   (`findings_before/after`, `friction_before/after`, `tasks_after`) and `holding`: `true` (it worked),
   `false` (the problem kept coming after it) or `null` (too little history to tell).
@@ -40,6 +43,8 @@ Four kinds of proposal, each only when the evidence supports it:
 | A reviewer finding keeps reappearing | judgement where a check could decide | a gate (lint rule, ArchUnit, a test) in a plan |
 | Friction about missing context | the briefing lacks it | a convention, or a feature doc correction |
 | A heavy convention | one document doing the work of several | `convention_propose` with `replaces`, split by layer |
+| An escape in a risk with `gap: true` | nothing deterministic covers that risk | a gate (a test or check on the risk's paths) in the one debt plan, citing the risk and escape ids |
+| An escape in a risk with `gap: false` | a gate exists but did not catch it; or only judgement covers it | `convention_propose` or an acceptance item for the plan tasks that touch the risk, citing the risk and escape ids |
 | A convention with `holding: false` | prose an agent may skip; fixing the instances does not fix the cause | escalate to a gate: a setup task and the gate in the one debt plan (e.g. mutation testing on changed files for a testing rule), or rewrite the convention with `replaces` when no machine can check it |
 | A convention with `holding: true` | it worked | nothing |
 | A convention with `holding: null` | too little history | nothing |

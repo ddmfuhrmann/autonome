@@ -4,15 +4,6 @@
       "name": "handoff_put",
       "description": "Store the handoff of a finished unit of work and index it for search.",
       "inputSchema": {
-        "properties": {
-          "handoff": {
-            "$ref": "#/$defs/Handoff"
-          }
-        },
-        "required": [
-          "handoff"
-        ],
-        "type": "object",
         "$defs": {
           "Decision": {
             "description": "A choice the plan and the task did not already make: an alternative weighed, an ambiguity\nresolved. Restating the spec is not a decision.",
@@ -202,6 +193,15 @@
                 ],
                 "default": null,
                 "title": "Commit Sha"
+              },
+              "paths": {
+                "default": [],
+                "description": "files the session changed, from git (set by the hook, not the writer)",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Paths",
+                "type": "array"
               }
             },
             "required": [
@@ -260,7 +260,16 @@
             "type": "object"
           }
         },
-        "title": "handoff_putArguments"
+        "properties": {
+          "handoff": {
+            "$ref": "#/$defs/Handoff"
+          }
+        },
+        "required": [
+          "handoff"
+        ],
+        "title": "handoff_putArguments",
+        "type": "object"
       }
     },
     {

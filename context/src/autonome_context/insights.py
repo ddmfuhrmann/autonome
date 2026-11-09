@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 
-from . import briefing, store
+from . import briefing, risks, store
 from .embed import Embedder
 from .history import triage_entry
 
@@ -134,6 +134,22 @@ async def _triage(conn: AsyncConnection, project: str, tasks: list[dict]) -> dic
             "recurring": [{"feature": f, "rejected": n} for f, n in rejected.most_common() if n >= 2]}
 
 
+async def _risks(conn: AsyncConnection, project: str) -> dict:
+    """Per active risk: the escapes since the last wave began and whether no gate covers it (`gap`)."""
+    waves = await store.list_documents(conn, project, type="wave", limit=1)
+    since = _when(waves[0]["created_at"]) if waves else None
+    escapes = await store.list_documents(conn, project, type="escape", limit=None)
+    out = []
+    for r in await store.list_documents(conn, project, type="risk", status="active", limit=500):
+        mine = [e for e in escapes if r["id"] in (e["body"].get("risks") or [])
+                and (since is None or (_when(e["created_at"]) or since) >= since)]
+        cov = await risks.coverage(conn, project, r)
+        out.append({"risk_id": r["id"], "title": r["body"]["title"], "gap": cov["gap"],
+                    "escapes": [{"escape_id": e["id"], "title": e["body"]["title"], "source": e["body"]["source"],
+                                 "source_id": e["body"]["source_id"]} for e in mine]})
+    return {"since": since.isoformat() if since else None, "items": out}
+
+
 async def build(conn: AsyncConnection, project: str, embedder: Embedder, limit: int = 200) -> dict:
     handoffs = await store.list_documents(conn, project, type="handoff", limit=limit)
 
@@ -239,5 +255,6 @@ async def build(conn: AsyncConnection, project: str, embedder: Embedder, limit: 
         "blocked": blocked,
         "review_findings": findings[:60],
         "triage": await _triage(conn, project, tasks),
+        "risks": await _risks(conn, project),
         "friction_clusters": await _friction_clusters(friction, embedder),
     }

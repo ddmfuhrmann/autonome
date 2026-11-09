@@ -59,6 +59,7 @@ The human doesn't need to be in every loop.
 | [docs/quickstart.md](docs/quickstart.md) | go from zero to a first run: start the context, install the plugin, `/autonome:init`, plan, run, watch |
 | [docs/configuration.md](docs/configuration.md) | set a project up and adjust it: what activates it, every key of the gate config (gates, review, models, triage, hold_before_merge, review_after_merge, smoke_test, schedules), the commands and environment variables, backup and restore |
 | [docs/conventions.md](docs/conventions.md) | write the rules agents follow and the reviewer enforces: where they come from, who reads them, convention vs. gate vs. decision, how to write good ones |
+| [docs/risks.md](docs/risks.md) | describe what can go wrong in your product: what a risk is, its two levels, what counts as an escape, how the retro uses them and where to see them |
 | [docs/operations.md](docs/operations.md) | know what to do when something stops: doctor failures, blocked tasks and their reasons, held plans, the review queue, why a run stopped, and cleaning up worktrees and branches |
 | [docs/reference.md](docs/reference.md) | build on the context: every MCP tool with its arguments and answer, the HTTP API the hooks and the runner use, and the UI routes |
 | [docs/memory.md](docs/memory.md) | see how the memory works: what it stores (plans, tasks, handoffs, decisions, conventions, waves, backlog), how it is redacted, chunked, embedded and searched, and what each agent gets from it |

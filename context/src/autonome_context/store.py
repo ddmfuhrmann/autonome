@@ -583,11 +583,18 @@ async def put_handoff(
             project=h.project, type="handoff", body=h.model_dump(mode="json"),
             feature=h.feature, layers=h.layers, status="final", commit_sha=h.commit_sha,
         )
+        # The risks the session touched (by its files) mark each decision; nothing new is written.
+        from . import risks  # risks imports store
+
+        runs = ((await get_document(conn, task_id) if task_id is not None else None) or {}).get("body", {}).get("runs")
+        paths = h.paths or risks.touched_paths(runs[-1] if runs else None)
+        risk_ids = [r["id"] for r in await risks.risks_for(conn, h.project, paths=paths)] if paths else []
         for d in h.decisions:
             decision_id = await create_document(
                 conn, indexer,
                 project=h.project, type="decision",
                 body={"title": d.title, "decision": d.rationale, "deviation": d.deviation,
+                      **({"risks": risk_ids} if risk_ids else {}),
                       **({"human_choice": d.human_choice.model_dump()} if d.human_choice else {})},
                 # A choice within the plan is a fact of what was built: in effect. A deviation waits for
                 # the human, whose rejection turns into a task to undo it. The human's own choice is in effect.

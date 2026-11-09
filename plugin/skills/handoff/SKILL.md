@@ -30,6 +30,9 @@ Rules:
   asking for it explicitly). `quote` is the human's own words, at most 300 characters. The agent
   proposing and the human not answering is not a choice. A runner session (no human in it) never
   sets it. Leave it out otherwise.
+- risks and paths: do not write them. The hook sends the files the session changed (`paths`) from git, and
+  the context ties each decision to the project's risks by them (`risks` on the stored decision); leave
+  both out of your JSON.
 - friction: where the agent got stuck, went in circles, lacked a convention, misread the plan, or needed
   the human to correct it. Be specific; this is how the process improves. Count, don't generalise:
   "3 of 14 Bash calls were denied (bare pytest, a subshell, grep)", never "Bash was denied for the whole
