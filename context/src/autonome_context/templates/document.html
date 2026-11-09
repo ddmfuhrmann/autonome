@@ -44,6 +44,10 @@
       <h2>{{ t('card.triage') }}</h2>
       <div class="prose"><ul>{% for r in card.motivo_triage %}<li>{{ r }}</li>{% endfor %}</ul></div>
       {% endif %}
+      {% if card.precedente %}
+      <h2>{{ t('card.precedent') }}</h2>
+      <p><a href="/ui/p/{{ doc.project }}/documents/{{ card.precedente.id }}">#{{ card.precedente.id }}</a> {{ card.precedente.title|mdi }}</p>
+      {% endif %}
       <h2>{{ t('card.effects') }}</h2>
       <dl class="kv">{% for e in card.efeitos %}<dt>{{ e.label }}</dt><dd>{{ e.text }}</dd>{% endfor %}</dl>
       {% if card.veredito %}<p>{{ t('card.verdict_label') }}: {{ card.veredito }}</p>{% endif %}

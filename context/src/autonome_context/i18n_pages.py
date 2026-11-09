@@ -401,6 +401,7 @@ _ROWS: list[tuple[str, str, str]] = [
     ("card.acceptance", "Task acceptance", "Acceptance da task"),
     ("card.out_of_scope", "Out of scope", "Fora de escopo"),
     ("card.triage", "Why it reached you", "Por que chegou a você"),
+    ("card.precedent", "Repeats your earlier choice", "Repete uma escolha sua anterior"),
     ("card.effects", "What each button does", "O que cada botão faz"),
     ("card.verdict_label", "Triage verdict", "Veredito do triage"),
     ("card.verdict.accept", "accept", "aceitar"),

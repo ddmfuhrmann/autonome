@@ -44,6 +44,21 @@ def _reasons(answers: dict, reject_at: float, lang: str) -> list[str]:
     return out
 
 
+def _precedent(entry: dict, state: dict, reject_at: float) -> dict | None:
+    """The earlier human choice the decision repeats, only when the triage found it a real repeat
+    (`repeats_human_choice` at or above `reject_at`); below that it stays in the collapsed JSON."""
+    score = _score((entry.get("answers") or {}).get("repeats_human_choice"))
+    if score is None:
+        score = _score(entry.get("repeats_human_choice"))
+    if score is None or score < reject_at:
+        return None
+    choice_id = entry.get("human_choice_of")
+    found = next((c for c in state.get("human_choices") or [] if isinstance(c, dict) and c.get("id") == choice_id), None)
+    if not found:
+        return None
+    return {"id": found["id"], "title": found.get("title") or "", "status": found.get("status") or ""}
+
+
 OTHER = "other"
 
 
@@ -127,6 +142,7 @@ def decision_card(doc: dict, reject_at: float | None = None, lang: str = i18n.DE
     reject_at = DEFAULT_REJECT_AT if reject_at is None else reject_at
     verdict = entry.get("verdict")
     return {
+        "precedente": _precedent(entry, state, reject_at),
         "fez": deviation.get("title") or body.get("title") or "",
         "por_que": deviation.get("decision") or body.get("decision") or "",
         "pedia": {"acceptance": [str(a) for a in task.get("acceptance") or []],

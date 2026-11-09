@@ -153,6 +153,14 @@ run: abandon or re-plan them too).
   conflict*, without blocking. No undo task is queued; fix the rule, then accept or reject it. A
   deviation that also weakens a test is rejected instead: coverage is never traded for a rule conflict.
 
+A decision's page opens with a card, before any JSON: what was done, why, what the task and plan asked
+(acceptance and out of scope), why the triage sent it to you and what each button does. Reject lists
+as options each acceptance item and each out-of-scope item, plus "Other" (free text); the option you
+pick becomes the undo task's acceptance, the original acceptance if you pick none. A review after merge has the same
+card, with the options of "Needs a fix…" taken from the merged task's acceptance. The card names an
+earlier choice of yours (*Repeats your earlier choice*, with its title) only when
+`repeats_human_choice` reached `reject_at`; below that the precedent stays in the collapsed JSON.
+
 The undo task carries what the original task asked for, so it does not undo in the wrong direction:
 its `acceptance` is the original task's acceptance (from the state the triage was shown, else from the
 task the recording handoff reports on) plus "the feature's gate passes", and its spec says what was

@@ -32,6 +32,53 @@ def test_contradicts_alone_says_it_does_not_point_which():
     assert reason.startswith("contradiz a task ou alguma convenção, sem apontar qual")
 
 
+def precedent_doc(score):
+    state = json.dumps({"deviation": {"title": "T"},
+                        "human_choices": [{"id": 634, "title": "Sonnet for the reviewer", "status": "accepted"}]})
+    return {"body": {"triage_history": [judged({"repeats_human_choice": score}, state=state, human_choice_of=634)]}}
+
+
+def test_a_precedent_that_barely_repeats_stays_out_of_the_card():
+    assert cards.decision_card(precedent_doc("0.04"), 0.7, "en")["precedente"] is None
+
+
+def test_a_precedent_that_repeats_shows_with_the_title_of_the_choice():
+    card = cards.decision_card(precedent_doc("0.9"), 0.7, "en")
+    assert card["precedente"] == {"id": 634, "title": "Sonnet for the reviewer", "status": "accepted"}
+
+
+def test_a_score_equal_to_reject_at_shows_the_precedent():
+    assert cards.decision_card(precedent_doc("0.7"), 0.7, "en")["precedente"]["id"] == 634
+
+
+def test_a_choice_missing_from_the_human_choices_shows_no_precedent():
+    doc = precedent_doc("0.9")
+    doc["body"]["triage_history"][0]["human_choice_of"] = 999
+    assert cards.decision_card(doc, 0.7, "en")["precedente"] is None
+    del doc["body"]["triage_history"][0]["human_choice_of"]
+    assert cards.decision_card(doc, 0.7, "en")["precedente"] is None
+
+
+def precedent_page(client, run_db, indexer, project, deviation, score):
+    enable(run_db, indexer, project, ON)
+    doc_id = deviation()
+    entry = precedent_doc(score)["body"]["triage_history"][0]
+    entry = {**verdict("escalate"), **{k: entry[k] for k in ("state", "answers", "human_choice_of")}}
+    assert client.post(f"/api/decisions/{doc_id}/triage", json=entry).status_code == 200
+    return client.get(f"/ui/p/{project}/documents/{doc_id}").text
+
+
+def test_page_shows_the_precedent_when_it_repeats(client, project, run_db, indexer, deviation):
+    shown = precedent_page(client, run_db, indexer, project, deviation, "0.9")
+    assert "Repeats your earlier choice" in shown and "Sonnet for the reviewer" in shown
+
+
+def test_page_hides_the_precedent_when_it_barely_repeats(client, project, run_db, indexer, deviation):
+    hidden = precedent_page(client, run_db, indexer, project, deviation, "0.04")
+    assert "Repeats your earlier choice" not in hidden
+    assert 'id="decision-card"' in hidden
+
+
 def test_without_triage_history_the_card_has_what_the_body_says():
     doc = {"body": {"title": "T", "decision": "D"}}
     card = cards.decision_card(doc, None, "en")
