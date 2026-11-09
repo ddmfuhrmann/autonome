@@ -153,6 +153,13 @@ run: abandon or re-plan them too).
   conflict*, without blocking. No undo task is queued; fix the rule, then accept or reject it. A
   deviation that also weakens a test is rejected instead: coverage is never traded for a rule conflict.
 
+The undo task carries what the original task asked for, so it does not undo in the wrong direction:
+its `acceptance` is the original task's acceptance (from the state the triage was shown, else from the
+task the recording handoff reports on) plus "the feature's gate passes", and its spec says what was
+done and why, then "Make the code meet the original acceptance below without this choice", with the
+items listed. When no original acceptance is found, the spec asks to change the code so it no longer
+does this, and `acceptance` is empty.
+
 Fix and undo tasks land in the **maintenance plan**, which you approve once; after that new ones
 run without asking.
 

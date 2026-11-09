@@ -878,3 +878,57 @@ def test_the_human_path_is_unchanged(client, project, run_db, indexer, deviation
     doc_id = deviation()
     r = client.post(f"/ui/p/{project}/documents/{doc_id}/transition", data={"to": "accepted"}, headers=FETCH)
     assert r.status_code == 200 and r.json()["status"] == "accepted"
+
+
+def undos(run_db, project):
+    return [t for t in run_db(lambda c: store.list_documents(c, project, type="task")) if t["body"]["title"].startswith("Undo:")]
+
+
+def test_the_undo_carries_the_original_acceptance_from_the_triage_state(run_db, indexer, project):
+    from autonome_context import plans
+
+    d, _ = seed(run_db, indexer, project, with_task=False)
+    state = {"task": {"title": "T", "acceptance": ["no real clock in tests", "assertions use a fake"]}}
+
+    async def go(conn):
+        doc = await store.get_document(conn, d)
+        await store.add_version(conn, indexer, d, {**doc["body"], "triage_history": [{**verdict("reject"), "state": state}]})
+        await conn.commit()
+    run_db(go)
+    run_db(lambda c: plans.reject_decision(c, indexer, d))
+    [undo] = undos(run_db, project)
+    assert undo["body"]["acceptance"] == ["no real clock in tests", "assertions use a fake", "the feature's gate passes"]
+    assert "- no real clock in tests" in undo["body"]["spec"] and "- assertions use a fake" in undo["body"]["spec"]
+    assert "Make the code meet the original acceptance below without this choice" in undo["body"]["spec"]
+    assert "no longer does this" not in undo["body"]["spec"]
+
+
+def test_the_undo_takes_the_acceptance_of_the_task_the_handoff_reports_without_triage(run_db, indexer, project):
+    from autonome_context import plans
+
+    d, _ = seed(run_db, indexer, project)
+    run_db(lambda c: plans.reject_decision(c, indexer, d))
+    [undo] = undos(run_db, project)
+    assert undo["body"]["acceptance"] == ["works", "the feature's gate passes"]
+    assert "- works" in undo["body"]["spec"]
+
+
+def test_the_undo_without_any_acceptance_is_as_before(run_db, indexer, project):
+    from autonome_context import plans
+
+    d, _ = seed(run_db, indexer, project, with_task=False)
+    run_db(lambda c: plans.reject_decision(c, indexer, d))
+    [undo] = undos(run_db, project)
+    assert undo["body"]["acceptance"] == []
+    assert "Change the code so it no longer does this" in undo["body"]["spec"]
+
+
+def test_rejecting_twice_does_not_queue_two_undos(run_db, indexer, project):
+    from autonome_context import rules
+    from autonome_context import plans
+
+    d, _ = seed(run_db, indexer, project)
+    run_db(lambda c: plans.reject_decision(c, indexer, d))
+    with pytest.raises(rules.Forbidden, match="may not move decision"):
+        run_db(lambda c: plans.reject_decision(c, indexer, d))
+    assert len(undos(run_db, project)) == 1

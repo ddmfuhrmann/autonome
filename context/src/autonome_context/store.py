@@ -1097,7 +1097,7 @@ MAINTENANCE_PLAN = {
 
 async def enqueue_task(
     conn: AsyncConnection, indexer: Indexer | None, project: str, *, title: str, spec: str,
-    feature: str | None = None, layers: list[str] | tuple = (), source: str,
+    feature: str | None = None, layers: list[str] | tuple = (), source: str, acceptance: list[str] = (),
 ) -> dict:
     """Adds a task to the project's standing maintenance plan (created as a draft if missing). The same
     open source+title is not queued twice."""
@@ -1117,7 +1117,7 @@ async def enqueue_task(
                 return {"task_id": task_id, "plan_id": plan["id"], "duplicate": True}
         task_id = await create_document(
             conn, indexer, project=project, type="task", status="pending", feature=feature, layers=layers,
-            body={"title": title, "spec": spec, "acceptance": [], "plan_id": plan["id"], "seq": len(existing) + 1,
+            body={"title": title, "spec": spec, "acceptance": list(acceptance), "plan_id": plan["id"], "seq": len(existing) + 1,
                   "depends_on": [], "hold_before_merge": False, "after_merge": (await review_flags(conn, project, feature))[1],
                   "source": source},
         )

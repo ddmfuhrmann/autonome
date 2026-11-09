@@ -485,12 +485,37 @@ async def reject_decision(conn: AsyncConnection, indexer: store.Indexer, decisio
         b = d["body"]
         last = (b.get("triage_history") or [{}])[-1]
         who = f"The triage ({last.get('backend')})" if actor == "runner" and last.get("backend") else "The human"
+        original = await _original_acceptance(conn, last, handoffs)
+        ref = f"Decision #{decision_id}" + (f", recorded by handoff #{handoffs[0]}." if handoffs else ".")
         spec = (f"{who} rejected this choice, made in an earlier session: {b.get('title')}.\n\n"
-                f"What was done and why: {b.get('decision', '')}\n\n"
-                f"Change the code so it no longer does this, following the plan and the conventions that "
-                f"apply. Decision #{decision_id}" + (f", recorded by handoff #{handoffs[0]}." if handoffs else "."))
+                f"What was done and why: {b.get('decision', '')}\n\n")
+        if original:
+            spec += ("Make the code meet the original acceptance below without this choice, following the plan "
+                     "and the conventions that apply.\n\nOriginal acceptance:\n"
+                     + "\n".join(f"- {a}" for a in original) + f"\n\n{ref}")
+        else:
+            spec += f"Change the code so it no longer does this, following the plan and the conventions that apply. {ref}"
         return await store.enqueue_task(conn, indexer, d["project"], title=f"Undo: {b.get('title')}", spec=spec,
-                                        feature=d["feature"], layers=d["layers"], source=f"decision:{decision_id}")
+                                        feature=d["feature"], layers=d["layers"], source=f"decision:{decision_id}",
+                                        acceptance=[*original, "the feature's gate passes"] if original else [])
+
+
+async def _original_acceptance(conn: AsyncConnection, last_triage: dict, handoffs: list[int]) -> list[str]:
+    """What the task that made the choice asked for: from the state the triage was shown, else from the
+    task the recording handoff reports on. Empty when neither is found."""
+    state = last_triage.get("state")
+    items = ((state.get("task") or {}).get("acceptance") if isinstance(state, dict) else None) or []
+    if not items:
+        for h in handoffs:
+            for t in await store.links_of(conn, h):
+                if t["kind"] == "reports" and t["direction"] == "out" and t["type"] == "task":
+                    task = await store.get_document(conn, t["id"])
+                    items = ((task or {}).get("body") or {}).get("acceptance") or []
+                    if items:
+                        break
+            if items:
+                break
+    return [str(a) for a in items]
 
 
 async def undo_of_human_reject(conn: AsyncConnection, task: dict | None) -> int | None:
