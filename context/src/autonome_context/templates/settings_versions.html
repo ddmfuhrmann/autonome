@@ -1,46 +1,46 @@
 {% extends "base.html" %}
-{% block title %}Settings · versions{% endblock %}
+{% block title %}{{ t('nav.settings') }} · {{ t('sv.versions_title') }}{% endblock %}
 {% block main %}
 {% if detail %}
-<p class="crumb"><a href="/ui/p/{{ project }}/settings">← Settings</a> · <a href="/ui/p/{{ project }}/settings/versions">Versions</a></p>
+<p class="crumb"><a href="/ui/p/{{ project }}/settings">{{ t('sv.back_settings') }}</a> · <a href="/ui/p/{{ project }}/settings/versions">{{ t('sp.versions') }}</a></p>
 <header class="page-head">
-  <div class="page-head__text"><h1>Version {{ detail.version }}</h1>
+  <div class="page-head__text"><h1>{{ t('sv.version_n', n=detail.version) }}</h1>
     <p class="subtitle">{{ detail.created_at|when }}{% if detail.origin %} · {{ detail.origin }}{% endif %}{% if detail.note %} · {{ detail.note }}{% endif %}</p></div>
 </header>
 
-{% if restore_error %}<div class="callout callout--block"><div class="wrap"><strong>Could not restore.</strong> {{ restore_error }}</div></div>{% endif %}
+{% if restore_error %}<div class="callout callout--block"><div class="wrap"><strong>{{ t('sv.could_not_restore') }}</strong> {{ restore_error }}</div></div>{% endif %}
 
 {% if not detail.readable %}
-<p class="muted">does not read in the current schema: no summary and no restore. The stored text is below.</p>
+<p class="muted">{{ t('sv.unreadable') }}</p>
 {% endif %}
 
 <section class="section">
-  <h2>Changes{% if detail.against %} against v{{ detail.against }}{% else %} against empty{% endif %}</h2>
+  <h2>{% if detail.against %}{{ t('sv.changes_against', n=detail.against) }}{% else %}{{ t('sv.changes_against_empty') }}{% endif %}</h2>
   {% if detail.changes %}<ul class="schanges">{% for c in detail.changes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
   {% if detail.diff %}<pre class="code sdiff">{% for line in detail.diff %}<span class="sdiff__{{ 'add' if line.startswith('+') and not line.startswith('+++') else 'del' if line.startswith('-') and not line.startswith('---') else 'ctx' }}">{{ line }}</span>
-{% endfor %}</pre>{% else %}<p class="muted">nothing changed</p>{% endif %}
+{% endfor %}</pre>{% else %}<p class="muted">{{ t('sv.nothing_changed') }}</p>{% endif %}
 </section>
 
 <section class="section">
-  <h2>YAML</h2>
+  <h2>{{ t('sp.yaml') }}</h2>
   <pre class="code">{{ detail.text }}</pre>
 </section>
 
 <div class="row">
   {% if detail.readable %}
   <form method="post" action="/ui/p/{{ project }}/settings/versions/{{ detail.version }}/restore">
-    <button class="btn btn--primary" type="submit">Restore as draft</button>
+    <button class="btn btn--primary" type="submit">{{ t('sv.restore_draft') }}</button>
   </form>
   {% endif %}
 </div>
 {% else %}
-<p class="crumb"><a href="/ui/p/{{ project }}/settings">← Settings</a></p>
+<p class="crumb"><a href="/ui/p/{{ project }}/settings">{{ t('sv.back_settings') }}</a></p>
 <header class="page-head">
-  <div class="page-head__text"><h1>Versions</h1>
-    <p class="subtitle">Every save is a new version; none is overwritten.</p></div>
+  <div class="page-head__text"><h1>{{ t('sp.versions') }}</h1>
+    <p class="subtitle">{{ t('sv.every_save') }}</p></div>
 </header>
 <table class="table">
-  <thead><tr><th>Version</th><th>When</th><th>Who</th><th>Note</th><th>Changes</th></tr></thead>
+  <thead><tr><th>{{ t('sv.col_version') }}</th><th>{{ t('sv.col_when') }}</th><th>{{ t('sv.col_who') }}</th><th>{{ t('sv.col_note') }}</th><th>{{ t('sv.col_changes') }}</th></tr></thead>
   <tbody>
   {% for r in rows %}
   <tr>
@@ -48,12 +48,12 @@
     <td>{{ r.created_at|when }}</td>
     <td>{{ r.origin or '—' }}</td>
     <td>{{ r.note or '' }}</td>
-    <td>{% if not r.readable %}<span class="muted">does not read in the current schema</span>
+    <td>{% if not r.readable %}<span class="muted">{{ t('sv.unreadable_short') }}</span>
       {% elif r.changes %}<ul class="schanges">{% for c in r.changes %}<li>{{ c }}</li>{% endfor %}</ul>
-      {% else %}<span class="muted">nothing changed</span>{% endif %}</td>
+      {% else %}<span class="muted">{{ t('sv.nothing_changed') }}</span>{% endif %}</td>
   </tr>
   {% else %}
-  <tr><td colspan="5" class="muted">no version saved yet</td></tr>
+  <tr><td colspan="5" class="muted">{{ t('sv.none') }}</td></tr>
   {% endfor %}
   </tbody>
 </table>

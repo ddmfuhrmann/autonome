@@ -1,35 +1,35 @@
 {% extends "base.html" %}
-{% block title %}Settings · review{% endblock %}
+{% block title %}{{ t('nav.settings') }} · {{ t('sv.review_title') }}{% endblock %}
 {% block main %}
 <header class="page-head">
-  <div class="page-head__text"><h1>Review &amp; save</h1>
-    <p class="subtitle">What changes against {% if doc %}v{{ doc.version }}{% else %}the default configuration{% endif %}. Nothing has been saved yet.</p></div>
+  <div class="page-head__text"><h1>{{ t('sv.review_head') }}</h1>
+    <p class="subtitle">{{ t('sv.what_changes') }} {% if doc %}v{{ doc.version }}{% else %}{{ t('sv.the_default') }}{% endif %}. {{ t('sv.nothing_saved') }}</p></div>
 </header>
 
-{% if stale %}<div class="callout callout--block"><div class="wrap"><strong>The configuration changed while you were reviewing</strong> (a plan gate may have come in). Nothing was saved; review again against v{{ base_version }}.</div></div>{% endif %}
-{% if note_error %}<div class="callout callout--block"><div class="wrap"><strong>Note refused.</strong> {{ note_error }}</div></div>{% endif %}
-{% if proposal_error %}<div class="callout callout--block"><div class="wrap"><strong>The proposal is not valid.</strong> Nothing was saved. <pre class="code">{{ proposal_error }}</pre></div></div>{% endif %}
+{% if stale %}<div class="callout callout--block"><div class="wrap"><strong>{{ t('sv.stale_a') }}</strong> {{ t('sv.stale_b') }} v{{ base_version }}.</div></div>{% endif %}
+{% if note_error %}<div class="callout callout--block"><div class="wrap"><strong>{{ t('sv.note_refused') }}</strong> {{ note_error }}</div></div>{% endif %}
+{% if proposal_error %}<div class="callout callout--block"><div class="wrap"><strong>{{ t('sv.proposal_invalid') }}</strong> {{ t('sv.nothing_saved_short') }} <pre class="code">{{ proposal_error }}</pre></div></div>{% endif %}
 
 <section class="section">
-  <h2>Changes</h2>
+  <h2>{{ t('sv.changes') }}</h2>
   {% if changes %}<ul class="schanges">{% for c in changes %}<li>{{ c }}</li>{% endfor %}</ul>
-  {% elif nothing_changed %}<p class="muted">nothing changed</p>{% endif %}
+  {% elif nothing_changed %}<p class="muted">{{ t('sv.nothing_changed') }}</p>{% endif %}
   {% if diff %}<pre class="code sdiff">{% for line in diff %}<span class="sdiff__{{ 'add' if line.startswith('+') and not line.startswith('+++') else 'del' if line.startswith('-') and not line.startswith('---') else 'ctx' }}">{{ line }}</span>
 {% endfor %}</pre>{% endif %}
 </section>
 
 {% if restore_n %}
 <section class="section">
-  <h2>Restore v{{ restore_n }}</h2>
+  <h2>{{ t('sv.restore', n=restore_n) }}</h2>
   {% if leaving %}
-  <p>Gates that came in through plans after v{{ restore_n }}:</p>
+  <p>{{ t('sv.gates_via_plans', n=restore_n) }}</p>
   {% for g in leaving %}
   <form class="row" method="post" action="/ui/p/{{ project }}/settings/versions/{{ restore_n }}/restore">
     {% for k in kept %}{% if k != g.name %}<input type="hidden" name="keep" value="{{ k }}">{% endif %}{% endfor %}
     <code>{{ g.name }}</code>
-    {% if g.kept %}<span class="footnote">kept in the draft</span>
-    {% else %}<span class="footnote">will go</span>
-    <button class="btn btn--ghost" type="submit" name="keep" value="{{ g.name }}">keep</button>{% endif %}
+    {% if g.kept %}<span class="footnote">{{ t('sv.kept') }}</span>
+    {% else %}<span class="footnote">{{ t('sv.will_go') }}</span>
+    <button class="btn btn--ghost" type="submit" name="keep" value="{{ g.name }}">{{ t('sv.keep') }}</button>{% endif %}
   </form>
   {% endfor %}
   {% endif %}
@@ -40,14 +40,14 @@
   {% if not proposal %}<textarea name="yaml" hidden>{{ text }}</textarea>
   <input type="hidden" name="origin" value="{{ origin }}">{% endif %}
   <input type="hidden" name="base_version" value="{{ base_version }}">
-  <p>{% if proposal %}Will write the proposed text as is, as written by the init.{% elif origin == 'form' %}Will write the canonical YAML (it came from the form).{% else %}Will write the text as is, with comments (it came from the YAML view).{% endif %}</p>
-  <label for="note">Note (optional)</label>
+  <p>{% if proposal %}{{ t('sv.writes_proposal') }}{% elif origin == 'form' %}{{ t('sv.writes_canonical') }}{% else %}{{ t('sv.writes_as_is') }}{% endif %}</p>
+  <label for="note">{{ t('sv.note_optional') }}</label>
   <input type="text" id="note" name="note" value="{{ note }}" maxlength="500" autocomplete="off">
   <div class="row" style="padding-top: 10px">
-    <button class="btn btn--primary" type="submit" name="action" value="save"{% if nothing_changed %} disabled{% endif %}{% if proposal_error %} disabled{% endif %}>Save as v{{ base_version + 1 }}</button>
-    {% if proposal %}<button class="btn btn--ghost" type="submit" name="action" value="discard">Discard proposal</button>{% endif %}
-    {% if nothing_changed %}<span class="footnote">nothing changed</span>{% endif %}
-    <a class="btn btn--ghost" href="{% if proposal %}/ui/p/{{ project }}/settings{% elif restore_n %}/ui/p/{{ project }}/settings/versions{% else %}/ui/p/{{ project }}/settings{{ '' if origin == 'form' else '?view=yaml' }}{% endif %}">Back</a>
+    <button class="btn btn--primary" type="submit" name="action" value="save"{% if nothing_changed %} disabled{% endif %}{% if proposal_error %} disabled{% endif %}>{{ t('sv.save_as', n=base_version + 1) }}</button>
+    {% if proposal %}<button class="btn btn--ghost" type="submit" name="action" value="discard">{{ t('sv.discard') }}</button>{% endif %}
+    {% if nothing_changed %}<span class="footnote">{{ t('sv.nothing_changed') }}</span>{% endif %}
+    <a class="btn btn--ghost" href="{% if proposal %}/ui/p/{{ project }}/settings{% elif restore_n %}/ui/p/{{ project }}/settings/versions{% else %}/ui/p/{{ project }}/settings{{ '' if origin == 'form' else '?view=yaml' }}{% endif %}">{{ t('sv.back') }}</a>
   </div>
 </form>
 {% endblock %}

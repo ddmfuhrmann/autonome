@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
-{% block title %}Documents{% endblock %}
+{% block title %}{{ t('nav.documents') }}{% endblock %}
 {% block main_class %} main--wide{% endblock %}
-{% block topbar %}<span class="mono muted" style="font-size: 12px">{{ total }}{{ '+' if total >= 200 }} documents</span>{% endblock %}
+{% block topbar %}<span class="mono muted" style="font-size: 12px">{{ t('dl.total', total=total ~ ('+' if total >= 200 else '')) }}</span>{% endblock %}
 
 {# One facet: values with counts; a click toggles the value in the URL. Long lists fold after `show`. #}
 {% macro facet(key, title, values, show=8) %}
@@ -16,7 +16,7 @@
   {% for v, n in rest if v in picked %}{{ facet_opt(key, v, n, true) }}{% endfor %}
   {% set folded = rest|rejectattr(0, 'in', picked)|list %}
   {% if folded %}
-  <details class="facet__more"><summary class="fopt">{{ folded|length }} more</summary>
+  <details class="facet__more"><summary class="fopt">{{ t('dl.more', n=folded|length) }}</summary>
     {% for v, n in folded %}{{ facet_opt(key, v, n, false) }}{% endfor %}
   </details>
   {% endif %}
@@ -39,26 +39,26 @@
 
 {% block main %}
 <div class="page-head">
-  <div class="page-head__text"><h1>Documents</h1><p class="subtitle">Everything in this project’s memory, newest first.</p></div>
+  <div class="page-head__text"><h1>{{ t('nav.documents') }}</h1><p class="subtitle">{{ t('dl.subtitle') }}</p></div>
 </div>
 
 <form class="qbar" role="search" method="get">
   {% for k in ('type', 'status', 'feature', 'layer') %}{% for v in selected[k] %}
-  <a class="qtok" href="{{ url(toggle=(k, v)) }}" title="Remove {{ k }} {{ v }}"><b>{{ k }}:</b>{{ v }}<span aria-hidden="true">×</span><span class="sr-only">Remove filter</span></a>
+  <a class="qtok" href="{{ url(toggle=(k, v)) }}" title="{{ t('dl.remove', filter=k, value=v) }}"><b>{{ k }}:</b>{{ v }}<span aria-hidden="true">×</span><span class="sr-only">{{ t('dl.remove_filter') }}</span></a>
   <input type="hidden" name="{{ k }}" value="{{ v }}">
   {% endfor %}{% endfor %}
-  <label class="sr-only" for="dq">Filter by title, summary or id</label>
-  <input id="dq" name="q" type="search" value="{{ q }}" placeholder="Filter by title, summary or id (D-470)" autocomplete="off">
-  {% if q or selected.values()|select|list %}<a class="btn btn--sm btn--ghost" href="{{ request.url.path }}">Clear</a>{% endif %}
+  <label class="sr-only" for="dq">{{ t('dl.filter_label') }}</label>
+  <input id="dq" name="q" type="search" value="{{ q }}" placeholder="{{ t('dl.filter_ph') }}" autocomplete="off">
+  {% if q or selected.values()|select|list %}<a class="btn btn--sm btn--ghost" href="{{ request.url.path }}">{{ t('dl.clear') }}</a>{% endif %}
   <span class="kbd" aria-hidden="true">/</span>
 </form>
 
 <div class="browser{{ ' has-drawer' if peek }}" data-refresh="10">
-  <aside class="pane facets" id="doc-facets" aria-label="Filters" data-live>
-    {{ facet('type', 'Type', facets.type) }}
-    {{ facet('status', 'Status', facets.status) }}
-    {{ facet('feature', 'Feature', facets.feature) }}
-    {{ facet('layer', 'Layer', facets.layer, show=6) }}
+  <aside class="pane facets" id="doc-facets" aria-label="{{ t('dl.filters') }}" data-live>
+    {{ facet('type', t('dl.f_type'), facets.type) }}
+    {{ facet('status', t('dl.f_status'), facets.status) }}
+    {{ facet('feature', t('dl.f_feature'), facets.feature) }}
+    {{ facet('layer', t('dl.f_layer'), facets.layer, show=6) }}
   </aside>
 
   <div class="dlist" id="doc-list" data-live>
@@ -78,12 +78,12 @@
       </ul>
     </section>
     {% else %}
-    <p class="empty" style="margin: 24px">No documents match. <a href="{{ request.url.path }}">Clear filters</a></p>
+    <p class="empty" style="margin: 24px">{{ t('dl.no_match') }} <a href="{{ request.url.path }}">{{ t('dl.clear_filters') }}</a></p>
     {% endfor %}
   </div>
 
   {% if peek %}{% set d = peek.doc %}
-  <aside class="drawer" id="doc-drawer" data-live aria-label="Preview of {{ d|ref }}" data-close="{{ url(drop=('doc',)) }}"
+  <aside class="drawer" id="doc-drawer" data-live aria-label="{{ t('dl.preview_of', ref=d|ref) }}" data-close="{{ url(drop=('doc',)) }}"
          {% if peek.prev %}data-prev="{{ url(put={'doc': peek.prev}) }}"{% endif %}
          {% if peek.next %}data-next="{{ url(put={'doc': peek.next}) }}"{% endif %}>
     <div class="drawer__inner">
@@ -91,24 +91,24 @@
         <span class="dg dg--{{ d.type }}" aria-hidden="true">{{ glyph(d.type) }}</span><span class="id">{{ d|ref }}</span>
         <span class="spacer"></span>
         <span class="peek__nav">
-          {% if peek.prev %}<a class="btn btn--sm btn--ghost" href="{{ url(put={'doc': peek.prev}) }}" aria-label="Previous document" title="Previous (k)">↑</a>{% endif %}
-          {% if peek.next %}<a class="btn btn--sm btn--ghost" href="{{ url(put={'doc': peek.next}) }}" aria-label="Next document" title="Next (j)">↓</a>{% endif %}
+          {% if peek.prev %}<a class="btn btn--sm btn--ghost" href="{{ url(put={'doc': peek.prev}) }}" aria-label="{{ t('dl.prev') }}" title="{{ t('dl.prev_title') }}">↑</a>{% endif %}
+          {% if peek.next %}<a class="btn btn--sm btn--ghost" href="{{ url(put={'doc': peek.next}) }}" aria-label="{{ t('dl.next') }}" title="{{ t('dl.next_title') }}">↓</a>{% endif %}
         </span>
-        <a class="btn btn--sm" href="/ui/p/{{ project }}/documents/{{ d.id }}">Open</a>
-        <a class="btn btn--sm btn--ghost" href="{{ url(drop=('doc',)) }}" aria-label="Close preview" title="Close (Esc)">×</a>
+        <a class="btn btn--sm" href="/ui/p/{{ project }}/documents/{{ d.id }}">{{ t('dl.open') }}</a>
+        <a class="btn btn--sm btn--ghost" href="{{ url(drop=('doc',)) }}" aria-label="{{ t('dl.close') }}" title="{{ t('dl.close_title') }}">×</a>
       </div>
       <div class="peek">
         <h2 class="peek__title">{{ title(d) }}</h2>
         {% if d.status == 'proposed' %}
-        <div class="callout callout--hold"><div><strong>Waiting on you.</strong> Proposed {{ d.type|label|lower }}s are accepted or rejected in Approvals. <a href="/ui/p/{{ project }}/approvals">Review in Approvals →</a></div></div>
+        <div class="callout callout--hold"><div><strong>{{ t('dl.waiting_on_you') }}</strong> {{ t('dl.proposed_note', type=d.type|label|lower) }} <a href="/ui/p/{{ project }}/approvals">{{ t('dl.review_in_approvals') }}</a></div></div>
         {% endif %}
         <dl class="props">
-          <dt>Type</dt><dd><span class="tag">{{ d.type }}</span></dd>
-          {% if d.status %}<dt>Status</dt><dd>{{ ui.st(d.status, sm=true) }}</dd>{% endif %}
-          {% if d.feature %}<dt>Feature</dt><dd><a class="tag tag--feature" href="{{ url(toggle=('feature', d.feature)) }}">{{ d.feature }}</a></dd>{% endif %}
-          {% if d.layers %}<dt>Layers</dt><dd>{% for l in d.layers %}<span class="tag tag--layer">{{ l }}</span>{% endfor %}</dd>{% endif %}
-          <dt>Created</dt><dd class="mono">{{ d.created_at|when }}</dd>
-          {% if d.version > 1 %}<dt>Version</dt><dd class="mono">{{ d.version }} · updated {{ d.updated_at|ago }}</dd>{% endif %}
+          <dt>{{ t('dl.p_type') }}</dt><dd><span class="tag">{{ d.type }}</span></dd>
+          {% if d.status %}<dt>{{ t('dl.p_status') }}</dt><dd>{{ ui.st(d.status, sm=true) }}</dd>{% endif %}
+          {% if d.feature %}<dt>{{ t('dl.p_feature') }}</dt><dd><a class="tag tag--feature" href="{{ url(toggle=('feature', d.feature)) }}">{{ d.feature }}</a></dd>{% endif %}
+          {% if d.layers %}<dt>{{ t('dl.p_layers') }}</dt><dd>{% for l in d.layers %}<span class="tag tag--layer">{{ l }}</span>{% endfor %}</dd>{% endif %}
+          <dt>{{ t('dl.p_created') }}</dt><dd class="mono">{{ d.created_at|when }}</dd>
+          {% if d.version > 1 %}<dt>{{ t('dl.p_version') }}</dt><dd class="mono">{{ t('dl.version_line', n=d.version, ago=d.updated_at|ago) }}</dd>{% endif %}
         </dl>
         {% if peek.excerpt %}
         <div class="peek__excerpt">
@@ -116,10 +116,10 @@
         </div>
         {% endif %}
         {% if peek.links %}
-        <div class="stack stack--sm"><span class="label">Linked</span>
+        <div class="stack stack--sm"><span class="label">{{ t('dl.linked') }}</span>
           <ul class="links">
             {% for l in peek.links %}
-            <li><a href="{{ url(put={'doc': l.id}) }}"><span class="dg dg--{{ l.type }}" aria-hidden="true">{{ glyph(l.type) }}</span><span class="id">{{ l.id|ref(l.type) }}</span><span class="trunc">{{ l.title }}</span><span class="rel">{{ l.kind|replace('_', ' ') }}{{ ' (from)' if l.direction == 'in' }}</span></a></li>
+            <li><a href="{{ url(put={'doc': l.id}) }}"><span class="dg dg--{{ l.type }}" aria-hidden="true">{{ glyph(l.type) }}</span><span class="id">{{ l.id|ref(l.type) }}</span><span class="trunc">{{ l.title }}</span><span class="rel">{{ l.kind|replace('_', ' ') }}{{ t('dl.from') if l.direction == 'in' }}</span></a></li>
             {% endfor %}
           </ul>
         </div>

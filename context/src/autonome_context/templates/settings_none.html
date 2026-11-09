@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Settings · no settings yet{% endblock %}
+{% block title %}{{ t('nav.settings') }} · {{ t('sn.title') }}{% endblock %}
 {% block main %}
 <header class="page-head">
-  <div class="page-head__text"><h1>Settings</h1>
-    <p class="subtitle">No settings yet. Run <code>/autonome:init</code> in Claude Code, in this project's repo.</p></div>
+  <div class="page-head__text"><h1>{{ t('nav.settings') }}</h1>
+    <p class="subtitle">{{ t('sn.subtitle_a') }} <code>/autonome:init</code> {{ t('sn.subtitle_b') }}</p></div>
 </header>
 
-{% if has_proposal %}<div class="callout callout--hold"><div class="wrap"><strong>init proposed new settings</strong> · <a href="/ui/p/{{ project }}/settings/proposal">Review</a></div></div>{% endif %}
+{% if has_proposal %}<div class="callout callout--hold"><div class="wrap"><strong>{{ t('sp.init_proposed') }}</strong> · <a href="/ui/p/{{ project }}/settings/proposal">{{ t('sp.review') }}</a></div></div>{% endif %}
 
 <form class="section" method="post" action="/ui/p/{{ project }}/settings">
-  <h2>Start empty</h2>
-  <p class="muted">No gates; you add yours later on the Settings page.</p>
+  <h2>{{ t('sn.start_empty') }}</h2>
+  <p class="muted">{{ t('sn.start_empty_note') }}</p>
   <input type="hidden" name="action" value="start_empty">
-  <button class="btn btn--ghost" type="submit">Start empty</button>
+  <button class="btn btn--ghost" type="submit">{{ t('sn.start_empty') }}</button>
 </form>
 {% endblock %}

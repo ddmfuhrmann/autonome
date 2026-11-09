@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
-{% block title %}Conventions{% endblock %}
+{% block title %}{{ t('nav.conventions') }}{% endblock %}
 {% block main %}
 {% set active = conventions|selectattr('status', 'equalto', 'active')|list %}
 {% set archived = conventions|rejectattr('status', 'equalto', 'active')|list %}
@@ -10,19 +10,19 @@
   <summary class="entry{{ ' entry--quiet' if c.status != 'active' }}">
     <span class="entry__main">
       <a class="entry__title" href="/ui/p/{{ project }}/documents/{{ c.id }}">{{ c.body.title }}</a>
-      <span class="entry__meta">{{ c|ref }} · {{ ('layers ' ~ c.layers|join(', ')) if c.layers else 'all layers' }} · v{{ c.version }} · edited {{ c.updated_at|ago }}{% if c.status not in ('active', 'archived') %} · {{ c.status }}{% endif %}<span class="conv__editing"> · <span class="accent">editing</span></span></span>
+      <span class="entry__meta">{{ c|ref }} · {{ t('cv.layers_n', layers=c.layers|join(', ')) if c.layers else t('cv.all_layers') }} · v{{ c.version }} · {{ t('cv.edited', ago=c.updated_at|ago) }}{% if c.status not in ('active', 'archived') %} · {{ c.status }}{% endif %}<span class="conv__editing"> · <span class="accent">{{ t('cv.editing') }}</span></span></span>
     </span>
     <span class="row" style="gap: 4px">
-      {% if c.status == 'active' %}<span class="btn btn--link conv__edit">Edit</span>{% endif %}
-      <form method="post" action="/ui/p/{{ project }}/conventions/{{ c.id }}"><button class="btn btn--ghost btn--sm" name="archive" value="1" type="submit">{{ 'Archive' if c.status == 'active' else 'Reactivate' }}</button></form>
+      {% if c.status == 'active' %}<span class="btn btn--link conv__edit">{{ t('cv.edit') }}</span>{% endif %}
+      <form method="post" action="/ui/p/{{ project }}/conventions/{{ c.id }}"><button class="btn btn--ghost btn--sm" name="archive" value="1" type="submit">{{ t('cv.archive') if c.status == 'active' else t('cv.reactivate') }}</button></form>
     </span>
   </summary>
   {% if c.status == 'active' %}
   <form class="stack stack--sm conv__form" method="post" action="/ui/p/{{ project }}/conventions/{{ c.id }}">
     <div class="prose prose--sm" style="color: var(--muted)">{{ c.body.rule|md }}</div>
-    <label class="label" for="title-{{ c.id }}">Title</label><input class="input" type="text" name="title" id="title-{{ c.id }}" value="{{ c.body.title }}">
-    <label class="label" for="rule-{{ c.id }}">Rule</label><textarea class="textarea" name="rule" id="rule-{{ c.id }}" rows="7">{{ c.body.rule }}</textarea>
-    <div class="row"><button class="btn btn--primary" type="submit">Save as v{{ c.version + 1 }}</button></div>
+    <label class="label" for="title-{{ c.id }}">{{ t('cv.title') }}</label><input class="input" type="text" name="title" id="title-{{ c.id }}" value="{{ c.body.title }}">
+    <label class="label" for="rule-{{ c.id }}">{{ t('cv.rule') }}</label><textarea class="textarea" name="rule" id="rule-{{ c.id }}" rows="7">{{ c.body.rule }}</textarea>
+    <div class="row"><button class="btn btn--primary" type="submit">{{ t('cv.save_as', n=c.version + 1) }}</button></div>
   </form>
   {% endif %}
 </details>
@@ -31,25 +31,25 @@
 <div class="stack stack--lg" data-refresh="10">
 <div class="stack stack--lg" id="conventions-live" data-live>
 <header class="page-head">
-  <div class="page-head__text"><h1>Conventions</h1>
-    <p class="subtitle">How code is written here, per layer. Injected into agent sessions for the layers a task touches. Only editable here; every edit is a new version.</p></div>
+  <div class="page-head__text"><h1>{{ t('nav.conventions') }}</h1>
+    <p class="subtitle">{{ t('cv.subtitle') }}</p></div>
 </header>
 
 {% if layers %}
-<nav class="filters" aria-label="Layers">
-  <a href="?"{% if not layer %} aria-current="page"{% endif %}>All<span class="count-pill">{{ total }}</span></a>
+<nav class="filters" aria-label="{{ t('cv.layers_aria') }}">
+  <a href="?"{% if not layer %} aria-current="page"{% endif %}>{{ t('c.all') }}<span class="count-pill">{{ total }}</span></a>
   {% for l, n in layers.items()|sort %}<a href="?layer={{ l }}"{% if layer == l %} aria-current="page"{% endif %}>{{ l }}<span class="count-pill">{{ n }}</span></a>{% endfor %}
 </nav>
 {% endif %}
 
 {% if proposed %}
 <section>
-  <h2 class="is-warn">Proposed, waiting for your review <span class="n">{{ proposed|length }}</span></h2>
+  <h2 class="is-warn">{{ t('cv.proposed') }} <span class="n">{{ proposed|length }}</span></h2>
   <div class="entries">
     {% for c in proposed %}
     <a class="entry" href="/ui/p/{{ project }}/approvals?kind=convention">
-      <span class="entry__main"><span class="entry__title">{{ c.body.title }}</span><span class="entry__meta">{{ c|ref }}{% if c.layers %} · layers {{ c.layers|join(', ') }}{% endif %}</span></span>
-      <span class="entry__side accent">Review</span>
+      <span class="entry__main"><span class="entry__title">{{ c.body.title }}</span><span class="entry__meta">{{ c|ref }}{% if c.layers %} · {{ t('cv.layers_n', layers=c.layers|join(', ')) }}{% endif %}</span></span>
+      <span class="entry__side accent">{{ t('cv.review') }}</span>
     </a>
     {% endfor %}
   </div>
@@ -57,13 +57,13 @@
 {% endif %}
 
 <section>
-  <h2>Active <span class="n">{{ active|length }}</span></h2>
-  <div class="entries">{% for c in active %}{{ conv(c) }}{% else %}<p class="empty">No conventions yet.</p>{% endfor %}</div>
+  <h2>{{ t('cv.active') }} <span class="n">{{ active|length }}</span></h2>
+  <div class="entries">{% for c in active %}{{ conv(c) }}{% else %}<p class="empty">{{ t('cv.none') }}</p>{% endfor %}</div>
 </section>
 
 {% if archived %}
 <section>
-  <h2>Archived <span class="n">{{ archived|length }}</span></h2>
+  <h2>{{ t('cv.archived') }} <span class="n">{{ archived|length }}</span></h2>
   <div class="entries">{% for c in archived %}{{ conv(c) }}{% endfor %}</div>
 </section>
 {% endif %}
@@ -71,14 +71,14 @@
 
 {# the new-convention form is not a <details>, so it stays out of the live region and keeps what is typed #}
 <form class="section" method="post" id="new">
-  <h2>New convention</h2>
+  <h2>{{ t('cv.new') }}</h2>
   <div class="stack stack--sm" style="padding-top: 6px">
     <div class="grid" style="grid-template-columns: minmax(0, 1fr) 240px; gap: 8px">
-      <label class="sr-only" for="new-title">Title</label><input class="input" type="text" name="title" id="new-title" placeholder="Title, e.g. Money and rounding">
-      <label class="sr-only" for="new-layers">Layers</label><input class="input" type="text" name="layers" id="new-layers" placeholder="layers, comma separated; empty = all">
+      <label class="sr-only" for="new-title">{{ t('cv.title') }}</label><input class="input" type="text" name="title" id="new-title" placeholder="{{ t('cv.title_ph') }}">
+      <label class="sr-only" for="new-layers">{{ t('cv.layers') }}</label><input class="input" type="text" name="layers" id="new-layers" placeholder="{{ t('cv.layers_ph') }}">
     </div>
-    <label class="sr-only" for="new-rule">Rule</label><textarea class="textarea" name="rule" id="new-rule" rows="5" placeholder="The rule, in markdown"></textarea>
-    <div><button class="btn btn--primary" type="submit">Add</button></div>
+    <label class="sr-only" for="new-rule">{{ t('cv.rule') }}</label><textarea class="textarea" name="rule" id="new-rule" rows="5" placeholder="{{ t('cv.rule_ph') }}"></textarea>
+    <div><button class="btn btn--primary" type="submit">{{ t('cv.add') }}</button></div>
   </div>
 </form>
 </div>

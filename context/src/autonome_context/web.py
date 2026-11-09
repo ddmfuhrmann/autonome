@@ -1581,11 +1581,12 @@ async def export_doc(request: Request) -> Response:
     async with pool.connection() as conn:
         doc = await store.feature_doc(conn, project, feature)
         entry = next((c for c in await store.catalog(conn, project) if c["slug"] == feature), {}) if feature else {}
+        lang = i18n.lang_of(await _gate_config(conn, project))
     if not doc:
         return PlainTextResponse("No living doc yet.", status_code=404)
     title = feature or "Overview"
     html = templates.get_template("doc_export.html").render(
-        title=title, project=project, doc=doc, description=entry.get("description"),
+        title=title, project=project, lang=lang, doc=doc, description=entry.get("description"),
         css=Markup((_HERE / "static" / "app.css").read_text()), has_diagrams=bool(re.search(r"mermaid", json.dumps(doc["body"]))))
     name = re.sub(r"[^A-Za-z0-9._-]+", "-", f"{project}-{title}") + ".html"
     return HTMLResponse(html, headers={"Content-Disposition": f'attachment; filename="{name}"'})

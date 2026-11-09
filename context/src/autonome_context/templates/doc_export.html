@@ -1,7 +1,7 @@
 {# A living doc on its own, as one HTML file: the stylesheet is inline, no menus, no scripts of ours.
    Diagrams still come from the mermaid CDN, so they need a connection to draw. #}
 <!doctype html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }}</title>
@@ -14,7 +14,7 @@
 <main class="stack stack--lg">
 <header class="page-head"><div class="page-head__text">
   <h1>{{ title }}</h1>
-  <p class="subtitle">{{ project }} · living doc v{{ doc.version }} · updated {{ doc.updated_at|when_text }}{% if doc.commit_sha %} at <span class="mono">{{ doc.commit_sha[:8] }}</span>{% endif %}</p>
+  <p class="subtitle">{{ project }} · {{ t('ex.living_doc', n=doc.version) }} · {{ t('ex.updated', when=doc.updated_at|when_text) }}{% if doc.commit_sha %} {{ t('fs.at') }} <span class="mono">{{ doc.commit_sha[:8] }}</span>{% endif %}</p>
   {% if description %}<p class="subtitle">{{ description }}</p>{% endif %}
 </div></header>
 {% with meta = false %}{% include "_doc.html" %}{% endwith %}

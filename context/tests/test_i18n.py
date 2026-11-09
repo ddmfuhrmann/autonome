@@ -262,3 +262,83 @@ def test_the_approvals_of_a_pt_br_project_have_no_english_labels(client, project
     assert "esperando por você" in page and "Tasks bloqueadas" in page
     for english in ("Waiting on you", "Looks right", "waiting on you", "Plans to approve", "Held before merge", "Blocked tasks", "Nothing waiting"):
         assert english not in page, english
+
+
+CONFIG_PAGES = {  # path under the project -> (en text, pt-BR text) that only the page's own language shows
+    "settings": ("Human checkpoints", "Pontos de decisão humana"),
+    "settings?view=yaml": ("Validated against the schema", "Validada contra o schema"),
+    "settings/versions": ("Every save is a new version", "Cada salvamento é uma nova versão"),
+    "settings/versions/1": ("Restore as draft", "Restaurar como rascunho"),
+    "conventions": ("No conventions yet.", "Nenhuma convenção ainda."),
+    "features": ("No system overview yet", "Ainda sem visão geral do sistema"),
+    "features/wallet": ("Timeline", "Linha do tempo"),
+    "documents": ("Everything in this project", "Tudo o que há na memória"),
+    "search?q=ledger": ("Same search the agents get", "A mesma busca que os agentes usam"),
+    "lab": ("Eval set", "Conjunto de avaliação"),
+    "features/wallet/export": ("living doc v", "doc vivo v"),
+}
+
+
+@pytest.mark.parametrize("language, other", [("en", "pt-BR"), ("pt-BR", "en")])
+def test_the_config_and_memory_pages_render_in_one_language_only(client, project, run_db, indexer, language, other, monkeypatch):
+    real = store.list_projects
+
+    async def mine(conn):
+        return [p for p in await real(conn) if p == project]
+    monkeypatch.setattr(store, "list_projects", mine)
+    _follow_up_data(run_db, indexer, project)
+    _save_config(run_db, indexer, project, f"language: {language}\nretries: {{max: 2}}\n")
+    _save_config(run_db, indexer, project, f"language: {language}\nretries: {{max: 3}}\n")
+    col = {"en": 0, "pt-BR": 1}
+    for page, texts in CONFIG_PAGES.items():
+        response = client.get(f"/ui/p/{project}/{page}")
+        assert response.status_code == 200, (language, page)
+        assert texts[col[language]] in response.text, (language, page)
+        assert texts[col[other]] not in response.text, (language, page)
+    review = client.post(f"/ui/p/{project}/settings", data={
+        "action": "review", "yaml": f"language: {language}\nretries: {{max: 5}}\n"})
+    assert review.status_code == 200
+    assert ("Note (optional)" if language == "en" else "Nota (opcional)") in review.text
+    assert ("Nota (opcional)" if language == "en" else "Note (optional)") not in review.text
+
+
+def test_the_page_without_settings_and_the_document_drawer_render_in_both_languages(client, project, run_db, indexer):
+    _draft_plan(run_db, indexer, project)
+    assert "Start empty" in client.get(f"/ui/p/{project}/settings").text
+    _save_config(run_db, indexer, project, "language: pt-BR\n")
+    doc = run_db(lambda c: store.list_documents(c, project, type="plan"))[0]["id"]
+    page = client.get(f"/ui/p/{project}/documents?doc={doc}").text
+    assert ">Abrir<" in page and ">Open<" not in page
+
+
+def test_the_conditional_branches_of_the_config_and_memory_pages_have_no_english_left_in_pt_br(client, project, run_db, indexer, monkeypatch):
+    from autonome_context import plans, settings_proposal
+
+    _save_config(run_db, indexer, project, "language: pt-BR\nretries: {max: 2}\n")
+
+    from conftest import add_feature
+
+    async def go(conn):
+        await add_feature(conn, project, "wallet")
+        await store.save_feature_doc(conn, indexer, project, "wallet", {
+            "product": {"problem": "p"}, "technical": {"how_it_works": "h", "development": "d"}}, commit_sha="abc1234def")
+        await plans.apply_gates(conn, indexer, project, [{"name": "e2e", "run": "make e2e"}], {"plan_id": 5, "task_id": 2})
+        assert (await settings_proposal.propose(conn, project, "language: pt-BR\nretries: {max: 8}\n", "n")).get("ok")
+        await conn.commit()
+    run_db(go)
+
+    async def nothing(*args, **kw):
+        return []
+    monkeypatch.setattr(store, "search", nothing)  # a strategy that finds nothing for the question
+    lab = client.get(f"/ui/p/{project}/lab?q=zzz").text
+    assert "Nothing found." not in lab and "Nada encontrado." in lab
+    export = client.get(f"/ui/p/{project}/features/wallet/export").text
+    assert "abc1234d" in export and " at <" not in export and " em <" in export
+    assert " at <" not in client.get(f"/ui/p/{project}/features/wallet").text
+    page = client.get(f"/ui/p/{project}/settings").text
+    assert "o init propôs novas configurações" in page and "init proposed" not in page
+    url = f"/ui/p/{project}/settings/versions/1/restore"
+    review = client.post(url)
+    assert "vai sair" in review.text and "will go" not in review.text
+    kept = client.post(url, data={"keep": "e2e"})
+    assert "mantido no rascunho" in kept.text and "kept in the draft" not in kept.text

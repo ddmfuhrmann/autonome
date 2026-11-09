@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Settings{% endblock %}
+{% block title %}{{ t('nav.settings') }}{% endblock %}
 {% block main %}
 {% macro field(key, path, kind='text', options=(), list=None) -%}
 {% set label, help = info[path] %}
@@ -23,13 +23,13 @@
     <textarea id="f-{{ key }}" name="{{ key }}" rows="{{ [value.splitlines()|length, 2]|max }}" spellcheck="false">{{ value }}</textarea>
     {%- elif kind == 'chips' -%}
     <div class="chips" data-chips="f-{{ key }}">{% for c in chips[path.split('.')[0]] %}<span class="chip">{{ c }}</span>{% endfor %}</div>
-    <input type="text" id="f-{{ key }}" name="{{ key }}" value="{{ value|replace('\n', ', ') }}" list="features-list" placeholder="feature-slug, other-feature" autocomplete="off">
+    <input type="text" id="f-{{ key }}" name="{{ key }}" value="{{ value|replace('\n', ', ') }}" list="features-list" placeholder="{{ t('sp.feature_placeholder') }}" autocomplete="off">
     {%- else -%}
     <input type="{{ 'number' if kind == 'number' else 'text' }}"{% if kind == 'number' %} step="any"{% endif %} id="f-{{ key }}" name="{{ key }}" value="{{ value }}">
     {%- endif %}
     {% if errors[key] %}<p class="sfield__error">{{ errors[key] }}</p>{% endif %}
-    {% if changed %}<p class="sfield__default">{% if key == 'triage-model' %}default: triage off · <button type="submit" class="btn btn--sm" name="reset" value="{{ key }}">turn off</button>
-      {%- else %}default {% if kind == 'check' %}{{ 'on' if d else 'off' }}{% else %}{{ (d|replace('\n', ', ')) or 'empty' }}{% endif %} · <button type="submit" class="btn btn--sm" name="reset" value="{{ key }}">reset</button>{% endif %}</p>{% endif %}
+    {% if changed %}<p class="sfield__default">{% if key == 'triage-model' %}{{ t('sp.default_triage_off') }} · <button type="submit" class="btn btn--sm" name="reset" value="{{ key }}">{{ t('sp.turn_off') }}</button>
+      {%- else %}{{ t('sp.default') }} {% if kind == 'check' %}{{ t('sp.on') if d else t('sp.off') }}{% else %}{{ (d|replace('\n', ', ')) or t('sp.empty') }}{% endif %} · <button type="submit" class="btn btn--sm" name="reset" value="{{ key }}">{{ t('sp.reset') }}</button>{% endif %}</p>{% endif %}
   </div>
 </div>
 {%- endmacro %}
@@ -38,9 +38,9 @@
 
 {% macro row_tools(prefix, i) -%}
 <span class="srow__tools">
-  <button type="submit" class="btn btn--ghost btn--sm" name="move" value="{{ prefix }}-{{ i }}-up" aria-label="Move up" data-move="-1">↑</button>
-  <button type="submit" class="btn btn--ghost btn--sm" name="move" value="{{ prefix }}-{{ i }}-down" aria-label="Move down" data-move="1">↓</button>
-  <button type="submit" class="btn btn--danger btn--sm" name="remove" value="{{ prefix }}-{{ i }}" aria-label="Remove" data-remove>×</button>
+  <button type="submit" class="btn btn--ghost btn--sm" name="move" value="{{ prefix }}-{{ i }}-up" aria-label="{{ t('sp.move_up') }}" data-move="-1">↑</button>
+  <button type="submit" class="btn btn--ghost btn--sm" name="move" value="{{ prefix }}-{{ i }}-down" aria-label="{{ t('sp.move_down') }}" data-move="1">↓</button>
+  <button type="submit" class="btn btn--danger btn--sm" name="remove" value="{{ prefix }}-{{ i }}" aria-label="{{ t('sp.remove') }}" data-remove>×</button>
 </span>
 {%- endmacro %}
 
@@ -54,12 +54,12 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
 
 {% macro gate_row(i, g) -%}
 <div class="{{ row_class('gates', i) }}" id="f-gates-{{ i }}" data-row>
-  <input type="text" name="gates-{{ i }}-name" value="{{ g.name }}" aria-label="Gate name" placeholder="name">
-  <input type="text" class="mono" name="gates-{{ i }}-run" value="{{ g.run }}" aria-label="Gate command" placeholder="command">
-  <select name="gates-{{ i }}-mode" aria-label="Mode">{% for m in ('block', 'fix') %}<option{% if g.mode == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select>
-  <label class="srow__check"><input type="checkbox" name="gates-{{ i }}-fast" value="on"{% if g.fast %} checked{% endif %}> fast</label>
-  <textarea name="gates-{{ i }}-when" rows="{{ [(g.when or '').splitlines()|length, 1]|max }}" spellcheck="false" aria-label="when: globs, one per line" placeholder="when">{{ g.when }}</textarea>
-  <input type="number" name="gates-{{ i }}-timeout_s" value="{{ g.timeout_s }}" aria-label="Timeout (s)">
+  <input type="text" name="gates-{{ i }}-name" value="{{ g.name }}" aria-label="{{ t('sp.gate_name') }}" placeholder="{{ t('sp.name') }}">
+  <input type="text" class="mono" name="gates-{{ i }}-run" value="{{ g.run }}" aria-label="{{ t('sp.gate_command') }}" placeholder="{{ t('sp.command') }}">
+  <select name="gates-{{ i }}-mode" aria-label="{{ t('sp.mode') }}">{% for m in ('block', 'fix') %}<option{% if g.mode == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+  <label class="srow__check"><input type="checkbox" name="gates-{{ i }}-fast" value="on"{% if g.fast %} checked{% endif %}> {{ t('sp.fast') }}</label>
+  <textarea name="gates-{{ i }}-when" rows="{{ [(g.when or '').splitlines()|length, 1]|max }}" spellcheck="false" aria-label="{{ t('sp.when_aria') }}" placeholder="{{ t('sp.head_when') }}">{{ g.when }}</textarea>
+  <input type="number" name="gates-{{ i }}-timeout_s" value="{{ g.timeout_s }}" aria-label="{{ t('sp.timeout_s') }}">
   {{ row_tools('gates', i) }}
   {{ row_errors('gates', i) }}
 </div>
@@ -67,12 +67,12 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
 
 {% macro schedule_row(i, s) -%}
 <div class="{{ row_class('schedules', i) }}" id="f-schedules-{{ i }}" data-row>
-  <input type="text" name="schedules-{{ i }}-name" value="{{ s.name }}" aria-label="Schedule name" placeholder="name">
-  <select name="schedules-{{ i }}-kind" aria-label="Kind">{% for k in ('command', 'doc-drift', 'main-red', 'simplify') %}<option{% if s.kind == k %} selected{% endif %}>{{ k }}</option>{% endfor %}</select>
-  <input type="number" name="schedules-{{ i }}-every_hours" value="{{ s.every_hours }}" aria-label="Every (hours)">
-  <input type="text" class="mono" name="schedules-{{ i }}-run" value="{{ s.run }}" aria-label="Command" placeholder="command (kind command)">
-  <input type="text" name="schedules-{{ i }}-task" value="{{ s.task }}" aria-label="Task title" placeholder="task title">
-  <input type="number" name="schedules-{{ i }}-max_tasks" value="{{ s.max_tasks }}" min="1" max="10" aria-label="Max tasks (kind simplify)" placeholder="3">
+  <input type="text" name="schedules-{{ i }}-name" value="{{ s.name }}" aria-label="{{ t('sp.schedule_name') }}" placeholder="{{ t('sp.name') }}">
+  <select name="schedules-{{ i }}-kind" aria-label="{{ t('sp.kind') }}">{% for k in ('command', 'doc-drift', 'main-red', 'simplify') %}<option{% if s.kind == k %} selected{% endif %}>{{ k }}</option>{% endfor %}</select>
+  <input type="number" name="schedules-{{ i }}-every_hours" value="{{ s.every_hours }}" aria-label="{{ t('sp.every_hours') }}">
+  <input type="text" class="mono" name="schedules-{{ i }}-run" value="{{ s.run }}" aria-label="{{ t('sp.command_cap') }}" placeholder="{{ t('sp.command_kind') }}">
+  <input type="text" name="schedules-{{ i }}-task" value="{{ s.task }}" aria-label="{{ t('sp.task_title') }}" placeholder="{{ t('sp.task_title_ph') }}">
+  <input type="number" name="schedules-{{ i }}-max_tasks" value="{{ s.max_tasks }}" min="1" max="10" aria-label="{{ t('sp.max_tasks_aria') }}" placeholder="3">
   {{ row_tools('schedules', i) }}
   {{ row_errors('schedules', i) }}
 </div>
@@ -80,9 +80,9 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
 
 {% macro check_row(i, c) -%}
 <div class="{{ row_class('smoke_test-checks', i) }}" id="f-smoke_test-checks-{{ i }}" data-row>
-  <input type="text" name="smoke_test-checks-{{ i }}-name" value="{{ c.name }}" aria-label="Check name" placeholder="name">
-  <input type="text" class="mono" name="smoke_test-checks-{{ i }}-run" value="{{ c.run }}" aria-label="Check command" placeholder="command">
-  <input type="number" name="smoke_test-checks-{{ i }}-timeout_s" value="{{ c.timeout_s }}" aria-label="Timeout (s)">
+  <input type="text" name="smoke_test-checks-{{ i }}-name" value="{{ c.name }}" aria-label="{{ t('sp.check_name') }}" placeholder="{{ t('sp.name') }}">
+  <input type="text" class="mono" name="smoke_test-checks-{{ i }}-run" value="{{ c.run }}" aria-label="{{ t('sp.check_command') }}" placeholder="{{ t('sp.command') }}">
+  <input type="number" name="smoke_test-checks-{{ i }}-timeout_s" value="{{ c.timeout_s }}" aria-label="{{ t('sp.timeout_s') }}">
   {{ row_tools('smoke_test-checks', i) }}
   {{ row_errors('smoke_test-checks', i) }}
 </div>
@@ -98,35 +98,35 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
     <template data-tpl>{{ row('__N__', empty) }}</template>
   </div>
 </div>
-<p class="srows__add"><button type="button" class="btn btn--sm" data-add="{{ prefix }}" hidden>+ Add {{ noun }}</button></p>
+<p class="srows__add"><button type="button" class="btn btn--sm" data-add="{{ prefix }}" hidden>{{ t('sp.add', noun=noun) }}</button></p>
 {%- endmacro %}
 
 <header class="page-head">
-  <div class="page-head__text"><h1>Settings</h1>
-    <p class="subtitle">Which commands run, in what order, and how strictly. The rules live in the project's repo; only editable here, never by an agent. Every save is a new version.</p></div>
+  <div class="page-head__text"><h1>{{ t('nav.settings') }}</h1>
+    <p class="subtitle">{{ t('sp.subtitle') }}</p></div>
 </header>
 
 <div class="sbar">
-  <span class="sbar__version">{% if doc %}<strong>v{{ doc.version }}</strong> · {{ doc.updated_at|when }}{% if origin %} · {{ origin }}{% endif %}{% else %}not saved yet: defaults below{% endif %}</span>
-  <a class="btn btn--link" href="/ui/p/{{ project }}/settings/versions">Versions</a>
-  <span class="seg seg--links" role="group" aria-label="View">
+  <span class="sbar__version">{% if doc %}<strong>v{{ doc.version }}</strong> · {{ doc.updated_at|when }}{% if origin %} · {{ origin }}{% endif %}{% else %}{{ t('sp.not_saved_defaults') }}{% endif %}</span>
+  <a class="btn btn--link" href="/ui/p/{{ project }}/settings/versions">{{ t('sp.versions') }}</a>
+  <span class="seg seg--links" role="group" aria-label="{{ t('sp.view') }}">
     {% if view == 'form' %}
-    <span class="seg__opt is-on" aria-current="page"><span>Form</span></span>
-    <button type="submit" form="settings-form" class="seg__opt" name="action" value="view_yaml"><span>YAML</span></button>
+    <span class="seg__opt is-on" aria-current="page"><span>{{ t('sp.form') }}</span></span>
+    <button type="submit" form="settings-form" class="seg__opt" name="action" value="view_yaml"><span>{{ t('sp.yaml') }}</span></button>
     {% else %}
-    <button type="submit" form="yaml-form" class="seg__opt" name="action" value="view_form"><span>Form</span></button>
-    <span class="seg__opt is-on" aria-current="page"><span>YAML</span></span>
+    <button type="submit" form="yaml-form" class="seg__opt" name="action" value="view_form"><span>{{ t('sp.form') }}</span></button>
+    <span class="seg__opt is-on" aria-current="page"><span>{{ t('sp.yaml') }}</span></span>
     {% endif %}
   </span>
 </div>
 
-{% if not doc %}<div class="callout callout--block"><div class="wrap"><strong>Not saved yet.</strong> Until a config is saved autonome is not active here (no briefing, no handoffs, no run).</div></div>{% endif %}
-{% if error %}<div class="callout callout--block"><div class="wrap"><strong>Not valid.</strong> {{ error }}</div></div>{% endif %}
-{% if has_proposal %}<div class="callout callout--hold"><div class="wrap"><strong>init proposed new settings</strong> · <a href="/ui/p/{{ project }}/settings/proposal">Review</a></div></div>{% endif %}
+{% if not doc %}<div class="callout callout--block"><div class="wrap"><strong>{{ t('sp.not_saved') }}</strong> {{ t('sp.not_saved_note') }}</div></div>{% endif %}
+{% if error %}<div class="callout callout--block"><div class="wrap"><strong>{{ t('sp.not_valid') }}</strong> {{ error }}</div></div>{% endif %}
+{% if has_proposal %}<div class="callout callout--hold"><div class="wrap"><strong>{{ t('sp.init_proposed') }}</strong> · <a href="/ui/p/{{ project }}/settings/proposal">{{ t('sp.review') }}</a></div></div>{% endif %}
 {% if notice %}<div class="callout callout--ok"><div class="wrap">{{ notice }}</div></div>{% endif %}
 {% if problems %}
 <div class="callout callout--block" id="problems"><div class="wrap">
-  <strong>{{ problems|length }} {{ 'problem prevents' if problems|length == 1 else 'problems prevent' }} saving.</strong>
+  <strong>{{ problems|length }} {{ t('sp.problem_one') if problems|length == 1 else t('sp.problem_many') }}</strong>
   <ul class="sproblems">{% for p in problems %}<li><a href="#{{ p.anchor }}"><code>{{ p.key }}</code></a> {{ p.message }}</li>{% endfor %}</ul>
 </div></div>
 {% endif %}
@@ -137,36 +137,36 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
     <pre class="yaml__lines" aria-hidden="true" data-error-line="{{ error_line or '' }}"></pre>
     <div class="yaml__box">
       <pre aria-hidden="true"></pre>
-      <label class="sr-only" for="yaml">Gate config (YAML)</label>
+      <label class="sr-only" for="yaml">{{ t('sp.gate_config_yaml') }}</label>
       <textarea name="yaml" id="yaml" spellcheck="false" autocapitalize="off" autocomplete="off">{{ text }}</textarea>
     </div>
   </div>
   <div class="row" style="padding-top: 10px">
-    <button class="btn btn--primary" type="submit" name="action" value="review">Review &amp; save</button>
-    <button class="btn" type="submit" name="action" value="validate">Validate</button>
-    <a class="btn btn--ghost" href="/ui/p/{{ project }}/settings?view=yaml">Revert</a>
-    <span class="footnote">Validated against the schema before saving. Applies to tasks that start after saving.</span>
+    <button class="btn btn--primary" type="submit" name="action" value="review">{{ t('sp.review_save') }}</button>
+    <button class="btn" type="submit" name="action" value="validate">{{ t('sp.validate') }}</button>
+    <a class="btn btn--ghost" href="/ui/p/{{ project }}/settings?view=yaml">{{ t('sp.revert') }}</a>
+    <span class="footnote">{{ t('sp.footnote') }}</span>
   </div>
 </form>
 {% else %}
-<nav class="snav" aria-label="Sections">{% for s in sections %}<a href="#{{ s|lower|replace(' ', '-') }}">{{ s }}{% if s in bad_sections %}<span class="sdot sdot--bad" title="has an error"></span>{% elif s in changed_sections %}<span class="sdot" title="changed"></span>{% endif %}</a>{% endfor %}</nav>
+<nav class="snav" aria-label="{{ t('sp.sections') }}">{% for s in sections %}{% set slug = s|lower|replace(' ', '-') %}{% set sec_key = 'sp.sec.' ~ slug %}<a href="#{{ slug }}">{{ t(sec_key) }}{% if s in bad_sections %}<span class="sdot sdot--bad" title="{{ t('sp.has_error') }}"></span>{% elif s in changed_sections %}<span class="sdot" title="{{ t('sp.changed') }}"></span>{% endif %}</a>{% endfor %}</nav>
 
 <datalist id="features-list">{% for slug in features %}<option value="{{ slug }}">{% endfor %}</datalist>
 
 <form class="settings" id="settings-form" method="post" action="/ui/p/{{ project }}/settings">
   <button type="submit" name="action" value="validate" hidden aria-hidden="true" tabindex="-1"></button>
   <section class="ssec{{ sec('Gates') }}" id="gates">
-    <h2>Gates</h2>
+    <h2>{{ t('sp.sec.gates') }}</h2>
     <p class="ssec__lead"><code class="sfield__key">gates</code>{{ info['gates'][1] }}</p>
     {{ rows('gates', gates, gate_row, {'name': '', 'run': '', 'mode': 'block', 'fast': '', 'when': '', 'timeout_s': '900'},
-            ('Name', 'Command', 'Mode', 'Fast', 'when', 'Timeout (s)'), 'gate') }}
+            (t('sp.head_name'), t('sp.head_command'), t('sp.mode'), t('sp.head_fast'), t('sp.head_when'), t('sp.timeout_s')), t('sp.noun_gate')) }}
     {% if pending %}
     <div class="spending">
-      <h3>Coming in</h3>
+      <h3>{{ t('sp.coming_in') }}</h3>
       {% for g in pending %}
       <div class="srow srow--pending">
         <span class="mono">{{ g.name }}</span><span class="mono">{{ g.run }}</span>
-        <span class="muted">plan #{{ g.plan_id }} · comes in when #{{ g.task_id }} is merged</span>
+        <span class="muted">{{ t('sp.pending_line', plan=g.plan_id, task=g.task_id) }}</span>
       </div>
       {% endfor %}
     </div>
@@ -174,7 +174,7 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
   </section>
 
   <section class="ssec{{ sec('Execution') }}" id="execution">
-    <h2>Execution</h2>
+    <h2>{{ t('sp.sec.execution') }}</h2>
     {{ field('permissions', 'permissions', 'seg', ('allowlist', 'auto')) }}
     {{ field('retries-max', 'retries.max', 'number') }}
     {{ field('retries-stop_on_repeat', 'retries.stop_on_repeat', 'check') }}
@@ -189,26 +189,26 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
   </section>
 
   <section class="ssec{{ sec('Human checkpoints') }}" id="human-checkpoints">
-    <h2>Human checkpoints</h2>
+    <h2>{{ t('sp.sec.human-checkpoints') }}</h2>
     {{ field('hold_before_merge-features', 'hold_before_merge.features', 'chips') }}
     {{ field('review_after_merge-features', 'review_after_merge.features', 'chips') }}
   </section>
 
   <section class="ssec{{ sec('Review') }}" id="review">
-    <h2>Review</h2>
+    <h2>{{ t('sp.sec.review') }}</h2>
     {{ field('review-enabled', 'review.enabled', 'check') }}
     {{ field('review-max_rounds', 'review.max_rounds', 'number') }}
   </section>
 
   <section class="ssec{{ sec('Triage') }}" id="triage">
-    <h2>Triage</h2>
+    <h2>{{ t('sp.sec.triage') }}</h2>
     <p class="ssec__lead"><code class="sfield__key">triage</code>{{ info['triage'][1] }}</p>
     {% if runner_status %}
-    <p class="ssec__lead" id="triage-key">Jev key:
-      {% if runner_status.state == 'found' %}<strong>found</strong>
-      {% elif runner_status.state == 'missing' %}<span class="callout callout--hold"><strong>missing</strong> — triage is on but the runner did not find the key; every deviation goes to you. The key is read from the runner's environment and never stored here.</span>
-      {% elif runner_status.state == 'stale' %}runner not seen since {{ runner_status.seen_at|when }}
-      {% else %}<strong>unknown</strong> — the runner has not reported yet.{% endif %}
+    <p class="ssec__lead" id="triage-key">{{ t('sp.jev_key') }}
+      {% if runner_status.state == 'found' %}<strong>{{ t('sp.key_found') }}</strong>
+      {% elif runner_status.state == 'missing' %}<span class="callout callout--hold"><strong>{{ t('sp.key_missing') }}</strong> {{ t('sp.key_missing_note') }}</span>
+      {% elif runner_status.state == 'stale' %}{{ t('sp.runner_not_seen') }} {{ runner_status.seen_at|when }}
+      {% else %}<strong>{{ t('sp.key_unknown') }}</strong> {{ t('sp.key_unknown_note') }}{% endif %}
     </p>
     {% endif %}
     {{ field('triage-model', 'triage.model', 'select', ('jev-latest', 'haiku', 'off')) }}
@@ -219,8 +219,8 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
   </section>
 
   <section class="ssec{{ sec('Smoke test') }}" id="smoke-test">
-    <h2>Smoke test</h2>
-    <p class="ssec__lead"><code class="sfield__key">smoke_test</code>{{ info['smoke_test'][1] }} Leave up, down and url empty to not use it.</p>
+    <h2>{{ t('sp.sec.smoke-test') }}</h2>
+    <p class="ssec__lead"><code class="sfield__key">smoke_test</code>{{ info['smoke_test'][1] }} {{ t('sp.smoke_unused') }}</p>
     {{ field('smoke_test-up', 'smoke_test.up') }}
     {{ field('smoke_test-down', 'smoke_test.down') }}
     {{ field('smoke_test-url', 'smoke_test.url') }}
@@ -229,30 +229,30 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
     {{ field('smoke_test-max_fixes', 'smoke_test.max_fixes', 'number') }}
     <h3 class="ssec__sub"><code class="sfield__key">smoke_test.checks</code>{{ info['smoke_test.checks'][1] }}</h3>
     {{ rows('smoke_test-checks', checks, check_row, {'name': '', 'run': '', 'timeout_s': '900'},
-            ('Name', 'Command', 'Timeout (s)'), 'check') }}
+            (t('sp.head_name'), t('sp.head_command'), t('sp.timeout_s')), t('sp.noun_check')) }}
   </section>
 
   <section class="ssec{{ sec('Schedules') }}" id="schedules">
-    <h2>Schedules</h2>
+    <h2>{{ t('sp.sec.schedules') }}</h2>
     <p class="ssec__lead"><code class="sfield__key">schedules</code>{{ info['schedules'][1] }}</p>
     {{ rows('schedules', schedules, schedule_row, {'name': '', 'kind': 'command', 'every_hours': '24', 'run': '', 'task': '', 'max_tasks': ''},
-            ('Name', 'Kind', 'Every (h)', 'Command', 'Task', 'Max tasks'), 'schedule') }}
+            (t('sp.head_name'), t('sp.kind'), t('sp.head_every_h'), t('sp.head_command'), t('sp.head_task'), t('sp.head_max_tasks')), t('sp.noun_schedule')) }}
   </section>
 
   <section class="ssec{{ sec('Agents') }}" id="agents">
-    <h2>Agents</h2>
+    <h2>{{ t('sp.sec.agents') }}</h2>
     <p class="ssec__lead"><code class="sfield__key">models</code>{{ info['models'][1] }}</p>
     <div class="sbox">
       <div class="sgrid">
-        <div class="srow srow--agents srow--head" aria-hidden="true"><span>Role</span><span>Model</span><span>Effort</span><span>Fallback</span></div>
+        <div class="srow srow--agents srow--head" aria-hidden="true"><span>{{ t('sp.col_role') }}</span><span>{{ t('sp.col_model') }}</span><span>{{ t('sp.col_effort') }}</span><span>{{ t('sp.col_fallback') }}</span></div>
         {% for role, gloss in roles %}
         {% set changed = form['models-' ~ role ~ '-model'] != defaults['models-' ~ role ~ '-model'] or form['models-' ~ role ~ '-effort'] != defaults['models-' ~ role ~ '-effort'] or form['models-' ~ role ~ '-fallback'] != defaults['models-' ~ role ~ '-fallback'] %}
         <div class="srow srow--agents{% if changed %} is-changed{% endif %}{% if ('models-' ~ role) in bad_rows %} has-error{% endif %}" id="f-models-{{ role }}">
           <span class="srow__role"><strong>{{ role }}</strong><span class="sfield__help">{{ gloss }}</span>
-            {% if changed %}<span class="sfield__default">default {{ defaults['models-' ~ role ~ '-model'] }} · {{ defaults['models-' ~ role ~ '-effort'] }} · <button type="submit" class="btn btn--sm" name="reset" value="models-{{ role }}">reset</button></span>{% endif %}</span>
-          <input type="text" id="f-models-{{ role }}-model" name="models-{{ role }}-model" value="{{ form['models-' ~ role ~ '-model'] }}" aria-label="Model of {{ role }}">
-          <select id="f-models-{{ role }}-effort" name="models-{{ role }}-effort" aria-label="Effort of {{ role }}">{% for e in ('low', 'medium', 'high', 'xhigh', 'max') %}<option{% if e == form['models-' ~ role ~ '-effort'] %} selected{% endif %}>{{ e }}</option>{% endfor %}</select>
-          <input type="text" id="f-models-{{ role }}-fallback" name="models-{{ role }}-fallback" value="{{ form['models-' ~ role ~ '-fallback'] }}" aria-label="Fallback of {{ role }}" placeholder="none">
+            {% if changed %}<span class="sfield__default">{{ t('sp.default') }} {{ defaults['models-' ~ role ~ '-model'] }} · {{ defaults['models-' ~ role ~ '-effort'] }} · <button type="submit" class="btn btn--sm" name="reset" value="models-{{ role }}">{{ t('sp.reset') }}</button></span>{% endif %}</span>
+          <input type="text" id="f-models-{{ role }}-model" name="models-{{ role }}-model" value="{{ form['models-' ~ role ~ '-model'] }}" aria-label="{{ t('sp.model_of', role=role) }}">
+          <select id="f-models-{{ role }}-effort" name="models-{{ role }}-effort" aria-label="{{ t('sp.effort_of', role=role) }}">{% for e in ('low', 'medium', 'high', 'xhigh', 'max') %}<option{% if e == form['models-' ~ role ~ '-effort'] %} selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+          <input type="text" id="f-models-{{ role }}-fallback" name="models-{{ role }}-fallback" value="{{ form['models-' ~ role ~ '-fallback'] }}" aria-label="{{ t('sp.fallback_of', role=role) }}" placeholder="{{ t('sp.none') }}">
           {% for k, m in errors.items() if k.startswith('models-' ~ role ~ '-') %}<p class="sfield__error srow__error">{{ m }}</p>{% endfor %}
         </div>
         {% endfor %}
@@ -261,15 +261,15 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
   </section>
 
   <section class="ssec{{ sec('Other') }}" id="other">
-    <h2>Other</h2>
+    <h2>{{ t('sp.sec.other') }}</h2>
     {{ field('retro_after_wave', 'retro_after_wave', 'check') }}
     {{ field('language', 'language') }}
   </section>
 
   <div class="row" style="padding-top: 10px">
-    <button class="btn" type="submit" name="action" value="validate">Validate</button>
-    <button class="btn btn--primary" type="submit" name="action" value="review"{% if problems %} disabled{% endif %}>Review &amp; save</button>
-    <span class="footnote">Validated against the schema before saving. Applies to tasks that start after saving.</span>
+    <button class="btn" type="submit" name="action" value="validate">{{ t('sp.validate') }}</button>
+    <button class="btn btn--primary" type="submit" name="action" value="review"{% if problems %} disabled{% endif %}>{{ t('sp.review_save') }}</button>
+    <span class="footnote">{{ t('sp.footnote') }}</span>
   </div>
 </form>
 {% endif %}

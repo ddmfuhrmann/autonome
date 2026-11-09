@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
 {% block title %}{{ feature }}{% endblock %}
-{% block crumbs %}<a href="/ui/p/{{ project }}/features">Features</a>{% endblock %}
+{% block crumbs %}<a href="/ui/p/{{ project }}/features">{{ t('nav.features') }}</a>{% endblock %}
 {% block main %}
 {% set handoffs = timeline|selectattr('type', 'equalto', 'handoff')|list %}
 {% set scored = handoffs|map(attribute='body')|map(attribute='adherence_score')|select('number')|list %}
 {% macro tline(d) %}
 {% set word = 'merged' if d.type == 'task' and d.status == 'done' else ('blocked' if d.status == 'blocked' else d.type) %}
+{% set shown = t('ft.merged') if word == 'merged' else (t('ft.blocked') if word == 'blocked' else d.type|label|lower) %}
 <a class="tline" href="/ui/p/{{ project }}/documents/{{ d.id }}">
   <span class="tline__t" title="{{ d.created_at|when_text }}">{{ (d.created_at|ago).replace(' ago', '') }}</span>
-  <span><span class="tline__k{{ ' is-' ~ word if word in ('task', 'merged', 'blocked') }}">{{ word }}</span> {{ d|ref }}
-    {%- if d.type == 'handoff' %}{% if d.body.adherence_score is not none %} · adherence {{ '%.2f'|format(d.body.adherence_score) }}{% endif %}
+  <span><span class="tline__k{{ ' is-' ~ word if word in ('task', 'merged', 'blocked') }}">{{ shown }}</span> {{ d|ref }}
+    {%- if d.type == 'handoff' %}{% if d.body.adherence_score is not none %} · {{ t('ft.adherence', score='%.2f'|format(d.body.adherence_score)) }}{% endif %}
     {%- else %} {{ (d.body.title or d.body.summary or '')|truncate(70) }}{% if d.status and d.type != 'task' %} · {{ d.status|label|lower }}{% endif %}{% endif %}</span>
 </a>
 {% endmacro %}
@@ -18,26 +19,26 @@
 <header class="page-head" id="feature-head" data-live>
   <div class="page-head__text">
     <h1>{{ feature }}</h1>
-    <p class="subtitle">{% if doc %}Living doc v{{ doc.version }} · updated {{ doc.updated_at|ago }}{% if doc.commit_sha %} at <span class="mono" style="font-size: 14px">{{ doc.commit_sha[:8] }}</span>{% endif %}{% else %}No living doc yet{% endif %} · {{ handoffs|length }} handoff{{ 's' if handoffs|length != 1 }}{% if scored %} · adherence {{ '%.2f'|format(scored|sum / scored|length) }}{% endif %}</p>
+    <p class="subtitle">{% if doc %}{{ t('ft.living_doc_line', n=doc.version, ago=doc.updated_at|ago) }}{% if doc.commit_sha %} {{ t('fs.at') }} <span class="mono" style="font-size: 14px">{{ doc.commit_sha[:8] }}</span>{% endif %}{% else %}{{ t('ft.no_living_doc_short') }}{% endif %} · {{ t('ft.handoffs_n', n=handoffs|length) if handoffs|length == 1 else t('ft.handoffs_n_plural', n=handoffs|length) }}{% if scored %} · {{ t('ft.adherence', score='%.2f'|format(scored|sum / scored|length)) }}{% endif %}</p>
     {% if description %}<p class="subtitle">{{ description }}</p>{% endif %}
-    {% if doc %}<p class="footnote"><a href="/ui/p/{{ project }}/features/{{ feature }}/export" download>Export as HTML</a></p>{% endif %}
+    {% if doc %}<p class="footnote"><a href="/ui/p/{{ project }}/features/{{ feature }}/export" download>{{ t('ft.export') }}</a></p>{% endif %}
     {% if paths %}<p class="footnote">{% for p in paths %}<span class="mono">{{ p }}</span>{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
   </div>
 </header>
 <div class="twocol">
   <article>
     {% if doc %}{% with meta = false %}{% include "_doc.html" %}{% endwith %}
-    {% else %}<p class="empty">No living doc for this feature yet. It is written after the next delivery.</p>{% endif %}
+    {% else %}<p class="empty">{{ t('ft.no_doc') }}</p>{% endif %}
   </article>
   {# the living doc's diagrams are rendered by mermaid once on load, so the article stays out of the live regions #}
   <aside aria-labelledby="tl-h" id="feature-timeline" data-live>
     <section>
-      <h2 id="tl-h">Timeline</h2>
+      <h2 id="tl-h">{{ t('ft.timeline') }}</h2>
       <div class="entries">
-        {% for d in timeline[:12] %}{{ tline(d) }}{% else %}<p class="empty">Nothing yet.</p>{% endfor %}
+        {% for d in timeline[:12] %}{{ tline(d) }}{% else %}<p class="empty">{{ t('ft.nothing') }}</p>{% endfor %}
       </div>
       {% if timeline|length > 12 %}
-      <details><summary class="more" style="cursor: pointer; list-style: none">{{ timeline|length - 12 }} earlier entries</summary>
+      <details><summary class="more" style="cursor: pointer; list-style: none">{{ t('ft.earlier', n=timeline|length - 12) }}</summary>
         <div class="entries">{% for d in timeline[12:] %}{{ tline(d) }}{% endfor %}</div></details>
       {% endif %}
     </section>

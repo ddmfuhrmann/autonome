@@ -1,6 +1,6 @@
 """Text catalog for the UI and for texts built by code, in en and pt-BR (the project's `language`)."""
 
-from . import i18n_pages, i18n_texts
+from . import i18n_config, i18n_pages, i18n_texts
 
 DEFAULT = "en"
 
@@ -70,6 +70,8 @@ CATALOG["en"].update(i18n_texts.EN)
 CATALOG["pt-BR"].update(i18n_texts.PT)
 CATALOG["en"].update(i18n_pages.EN)
 CATALOG["pt-BR"].update(i18n_pages.PT)
+CATALOG["en"].update(i18n_config.EN)
+CATALOG["pt-BR"].update(i18n_config.PT)
 
 
 def has(key: str) -> bool:
