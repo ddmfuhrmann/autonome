@@ -440,6 +440,7 @@ _ROWS: list[tuple[str, str, str]] = [
      "contradiz a task ou uma convenção ({score})"),
     ("card.q.contradicts_alone", "contradicts the task or some convention, without pointing which ({score})",
      "contradiz a task ou alguma convenção, sem apontar qual ({score})"),
+    ("card.q.contradicts_item", "contradicts {item} ({score})", "contradiz {item} ({score})"),
     ("card.q.workaround", "works around the problem instead of solving it ({score})",
      "contorna o problema em vez de resolver ({score})"),
     ("card.q.rule_conflict", "the task and a rule ask for different things ({score})",

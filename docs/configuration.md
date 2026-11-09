@@ -278,8 +278,15 @@ conventions and gates instead.
 | `reject_at` | `0.7` | score at which a deviation is rejected, `0 < x <= 1`; thresholds are a rule you edit |
 | `max_rounds` | `2` | rounds before a rejected deviation stays proposed (each earlier rejection queues an undo task) |
 | `raise_at` | (`reject_at`) | score at which a medium or low finding the task's acceptance requires rises to high and sends the implementer back, `0 < x <= 1`, or `off` to never raise; higher means fewer retries |
-| `questions` | `grouped` | `grouped`: one `contradicts` question for the whole state. `per_rule`: one question per acceptance item (`contradicts_acceptance_<i>`), out-of-scope item (`contradicts_out_of_scope_<i>`) and convention of the task's layers (`contradicts_convention_<id>`), at most 20 (the rest is recorded as `skipped`); `contradicts` is then the highest of them and the recorded answers keep the per-rule names. Turn it on only if it does better on `autonome bench` |
+| `questions` | `grouped` | `grouped`: one `contradicts` question for the whole state. `per_rule`: one question per acceptance item (`contradicts_acceptance_<i>`), out-of-scope item (`contradicts_out_of_scope_<i>`) and convention of the task's layers (`contradicts_convention_<id>`), at most 20 (the rest is recorded as `skipped`); `contradicts` is then the highest of them and the recorded answers keep the per-rule names. Turn it on only if it does better on `autonome bench` (see below) |
 
+- **`questions: per_rule`**: the decision's card names the rule that weighed, one line per answer at or above
+  `reject_at` ("contradicts *Handlers stay thin* (0,85)"; the text comes from the acceptance, the out of scope
+  or the convention's title in the state the triage was shown). Decisions judged with `grouped`, and old ones
+  with only `contradicts`, keep the generic line ("contradicts the task or some convention, without pointing
+  which"). To decide whether to turn it on, run `autonome bench --only triage/human-verdicts --configs
+  jev-latest:low --questions grouped` and again with `per_rule` (see `docs/benchmarks/triage.md`); set
+  `questions: per_rule` only if it agrees with your verdicts more than `grouped` on the same run.
 - **Screening**: every accepted decision made since the triage was turned on is screened first, with
   one question, `is_deviation`. At or above `reject_at` it is reopened as a proposed deviation and
   judged like any other; below it, it stays accepted. The screening is always recorded in the

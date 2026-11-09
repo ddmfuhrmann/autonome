@@ -160,6 +160,8 @@ pick becomes the undo task's acceptance, the original acceptance if you pick non
 card, with the options of "Needs a fix…" taken from the merged task's acceptance. The card names an
 earlier choice of yours (*Repeats your earlier choice*, with its title) only when
 `repeats_human_choice` reached `reject_at`; below that the precedent stays in the collapsed JSON.
+With `triage.questions: per_rule` the card also says which rule weighed (the acceptance item, the out-of-scope
+item or the convention's title, with its score); without it, the generic "contradicts the task or some convention".
 
 The undo task carries what the original task asked for, so it does not undo in the wrong direction:
 its `acceptance` is the original task's acceptance (from the state the triage was shown, else from the

@@ -5,7 +5,8 @@ import json
 from . import i18n
 
 DEFAULT_REJECT_AT = 0.7
-# Triage questions whose high answer is a problem, in the order the card lists them.
+# Triage questions whose high answer is a problem, in the order the card lists them. The per-rule answers
+# (`contradicts_<kind>_<ref>`) are listed where `contradicts` is, each naming the item that weighed.
 FLAGS = ("narrower", "drops_coverage", "contradicts", "workaround", "rule_conflict")
 REQUIRED = "required_by_plan"
 
@@ -32,13 +33,47 @@ def _fmt(score: float, lang: str) -> str:
     return text.replace(".", ",") if lang == "pt-BR" else text
 
 
-def _reasons(answers: dict, reject_at: float, lang: str) -> list[str]:
+MAX_ITEM = 140
+
+
+def _item(value) -> str:
+    """An item as one line, cut so a long acceptance does not swell the card's reason."""
+    text = " ".join((value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)).split())
+    return text if len(text) <= MAX_ITEM else text[:MAX_ITEM - 1] + "…"
+
+
+def _rule_text(question: str, state: dict) -> str | None:
+    """The item a per-rule question `contradicts_<kind>_<ref>` asked about, from the state the triage was shown."""
+    _, _, rest = question.partition("contradicts_")
+    for kind, items in (("acceptance", (state.get("task") or {}).get("acceptance")),
+                        ("out_of_scope", (state.get("plan") or {}).get("out_of_scope"))):
+        prefix = kind + "_"
+        if rest.startswith(prefix) and rest[len(prefix):].isdigit():
+            i = int(rest[len(prefix):]) - 1
+            return _item(items[i]) if isinstance(items, list) and 0 <= i < len(items) else None
+    if rest.startswith("convention_"):
+        ref = rest[len("convention_"):]
+        found = next((c for c in state.get("conventions") or [] if isinstance(c, dict) and str(c.get("id")) == ref), None)
+        return _item(found.get("title") or f"#{ref}") if found else None
+    return None
+
+
+def _reasons(answers: dict, reject_at: float, lang: str, state: dict | None = None) -> list[str]:
     scores = {k: s for k, v in answers.items() if (s := _score(v)) is not None}
+    per_rule = [q for q in scores if q.startswith("contradicts_") and scores[q] >= reject_at
+                and _rule_text(q, state or {}) is not None]
     flagged = [q for q in FLAGS if q in scores and scores[q] >= reject_at]
     out = []
     for q in flagged:
+        if q == "contradicts" and per_rule:
+            out += [i18n.t("card.q.contradicts_item", lang, item=_rule_text(r, state or {}), score=_fmt(scores[r], lang))
+                    for r in per_rule]
+            continue
         key = "card.q.contradicts_alone" if flagged == ["contradicts"] and q == "contradicts" else f"card.q.{q}"
         out.append(i18n.t(key, lang, score=_fmt(scores[q], lang)))
+    if not any(q == "contradicts" for q in flagged):
+        out += [i18n.t("card.q.contradicts_item", lang, item=_rule_text(r, state or {}), score=_fmt(scores[r], lang))
+                for r in per_rule]
     if REQUIRED in scores and scores[REQUIRED] < reject_at:
         out.append(i18n.t(f"card.q.{REQUIRED}", lang, score=_fmt(scores[REQUIRED], lang)))
     return out
@@ -147,7 +182,7 @@ def decision_card(doc: dict, reject_at: float | None = None, lang: str = i18n.DE
         "por_que": deviation.get("decision") or body.get("decision") or "",
         "pedia": {"acceptance": [str(a) for a in task.get("acceptance") or []],
                   "out_of_scope": [str(a) for a in plan.get("out_of_scope") or []]},
-        "motivo_triage": _reasons(entry.get("answers") or {}, reject_at, lang),
+        "motivo_triage": _reasons(entry.get("answers") or {}, reject_at, lang, state),
         "efeitos": [{"label": i18n.t("verb.accepted", lang), "text": i18n.t("card.effect_accept", lang)},
                     {"label": i18n.t("verb.rejected", lang), "text": i18n.t("card.effect_reject", lang)}],
         "veredito": i18n.t(f"card.verdict.{verdict}", lang) if verdict in ("accept", "reject", "escalate") else "",

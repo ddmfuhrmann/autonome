@@ -32,6 +32,58 @@ def test_contradicts_alone_says_it_does_not_point_which():
     assert reason.startswith("contradiz a task ou alguma convenção, sem apontar qual")
 
 
+def test_per_rule_answer_names_the_item_that_weighed():
+    state = json.dumps({"task": {"acceptance": ["a one", "a two"]}, "plan": {"out_of_scope": ["new endpoints"]},
+                        "conventions": [{"id": 12, "title": "Handlers stay thin", "rule": "r"}]})
+    answers = {"contradicts_acceptance_1": "0.1", "contradicts_convention_12": "0.85",
+               "contradicts_out_of_scope_1": "0.3", "contradicts": "0.85"}
+    doc = {"body": {"triage_history": [judged(answers, state=state)]}}
+    assert cards.decision_card(doc, 0.7, "en")["motivo_triage"] == ["contradicts Handlers stay thin (0.85)"]
+    assert cards.decision_card(doc, 0.7, "pt-BR")["motivo_triage"] == ["contradiz Handlers stay thin (0,85)"]
+
+
+def test_generic_contradicts_keeps_the_generic_phrase_with_a_state_that_has_conventions():
+    state = json.dumps({"conventions": [{"id": 12, "title": "Handlers stay thin"}]})
+    doc = {"body": {"triage_history": [judged({"contradicts": "0.85"}, state=state)]}}
+    assert cards.decision_card(doc, 0.7, "en")["motivo_triage"] == [
+        "contradicts the task or some convention, without pointing which (0.85)"]
+
+
+def reasons(answers, state, lang="en"):
+    doc = {"body": {"triage_history": [judged(answers, state=json.dumps(state))]}}
+    return cards.decision_card(doc, 0.7, lang)["motivo_triage"]
+
+
+RULES = {"task": {"acceptance": ["a one", "a two"]}, "plan": {"out_of_scope": ["new endpoints"]},
+         "conventions": [{"id": 12, "title": "Handlers stay thin"}]}
+GENERIC = "contradicts the task or some convention, without pointing which"
+
+
+def test_per_rule_acceptance_and_out_of_scope_are_one_based():
+    assert reasons({"contradicts_acceptance_2": "0.85", "contradicts": "0.85"}, RULES) == ["contradicts a two (0.85)"]
+    assert reasons({"contradicts_out_of_scope_1": "0.8", "contradicts": "0.8"}, RULES) == [
+        "contradicts new endpoints (0.80)"]
+
+
+def test_per_rule_that_the_state_does_not_resolve_falls_back_to_the_generic_phrase():
+    for q in ("contradicts_acceptance_9", "contradicts_acceptance_x", "contradicts_convention_99"):
+        [reason] = reasons({q: "0.9", "contradicts": "0.9"}, RULES)
+        assert reason.startswith(GENERIC)
+    [reason] = reasons({"contradicts_convention_12": "0.9", "contradicts": "0.9"}, {})
+    assert reason.startswith(GENERIC)
+
+
+def test_per_rule_without_the_contradicts_key_still_names_the_item():
+    assert reasons({"contradicts_convention_12": "0.9"}, RULES) == ["contradicts Handlers stay thin (0.90)"]
+
+
+def test_long_and_non_string_items_are_cut_to_one_line():
+    long = {"task": {"acceptance": ["x " * 300, {"k": "v"}]}}
+    [reason] = reasons({"contradicts_acceptance_1": "0.9"}, long)
+    assert len(reason) < 200 and "…" in reason
+    assert reasons({"contradicts_acceptance_2": "0.9"}, long) == ['contradicts {"k": "v"} (0.90)']
+
+
 def precedent_doc(score):
     state = json.dumps({"deviation": {"title": "T"},
                         "human_choices": [{"id": 634, "title": "Sonnet for the reviewer", "status": "accepted"}]})
