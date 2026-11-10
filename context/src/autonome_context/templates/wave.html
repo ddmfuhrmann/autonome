@@ -18,7 +18,7 @@
 
 <div class="grid grid--4">
   <div class="stat"><span class="label">{{ t('wave.tasks_done') }}</span><span class="stat__value">{{ progress.done }}<span class="muted" style="font-size: 16px"> / {{ progress.total }}</span></span>{{ ui.progress(progress) }}</div>
-  <div class="stat"><span class="label">{{ t('status.running') }}</span><span class="stat__value">{{ progress.counts.running }}</span><span class="stat__delta">{{ t('wave.on_hold_n', n=progress.counts.on_hold) }}</span></div>
+  <div class="stat"><span class="label">{{ t('status.running') }}</span><span class="stat__value">{{ progress.counts.running }}</span></div>
   <div class="stat"><span class="label">{{ t('status.blocked') }}</span><span class="stat__value">{{ progress.counts.blocked }}</span><span class="stat__delta">{{ t('c.tasks_unit') }}</span></div>
   <div class="stat"><span class="label">{{ t('col.tokens') }}</span><span class="stat__value">{{ progress.tokens|tokens }}</span><span class="stat__delta">{{ progress.cost|money }}</span></div>
 </div>
@@ -65,7 +65,7 @@
     {% if summary.rows %}
     <section class="card" aria-labelledby="sum-h">
       <div class="card__head"><h2 class="card__title" id="sum-h">{{ t('wave.how_played') }}</h2>
-        <span class="push muted" style="font-size: 12px">{{ t('wave.summary', merged=summary.merged, blocked=summary.blocked, held=summary.held, duration=summary.totals.duration_s|duration) }}</span></div>
+        <span class="push muted" style="font-size: 12px">{{ t('wave.summary', merged=summary.merged, blocked=summary.blocked, duration=summary.totals.duration_s|duration) }}</span></div>
       <div class="card__body card__body--flush" style="overflow-x: auto">
         <table class="table">
           <thead><tr><th>{{ t('col.task') }}</th><th>{{ t('col.status') }}</th><th class="num">{{ t('col.sessions') }}</th><th class="num">{{ t('col.gate_retries') }}</th><th class="num">{{ t('col.review_rounds') }}</th><th class="num">{{ t('col.time') }}</th><th class="num">{{ t('col.tokens') }}</th><th class="num">{{ t('col.cost') }}</th><th>{{ t('col.review_after_merge') }}</th></tr></thead>

@@ -103,7 +103,7 @@ def test_the_wave_page_shows_how_each_task_played(client, project, run_db, index
 
     wave = run_db(go)
     page = client.get(f"/ui/p/{project}/documents/{wave}").text
-    assert "How it played" in page and "1 merged · 1 blocked · 0 held · 6m 01s" in page
+    assert "How it played" in page and "1 merged · 1 blocked · 6m 01s" in page
     assert "review: still blocking" in page and "5m 00s" in page
 
 
@@ -448,7 +448,7 @@ def test_a_running_task_page_swaps_the_header_the_live_log_and_the_runs(client, 
         assert region in page
 
 
-@pytest.mark.parametrize("path", [("running", "done"), ("running", "blocked"), ("running", "on_hold")])
+@pytest.mark.parametrize("path", [("running", "done"), ("running", "blocked")])
 def test_a_task_that_cannot_change_by_itself_does_not_refresh(client, project, run_db, indexer, path):
     task = _task_in(run_db, indexer, project, *path)
     page = client.get(f"/ui/p/{project}/documents/{task}").text

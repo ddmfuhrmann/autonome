@@ -11,7 +11,7 @@
   <div class="page-head__text">
     <h1>{{ t('nav.queue') }}</h1>
     <p class="subtitle">
-      <span>{{ t('queue.summary', total=progress.total, done=progress.done, running=running|length, held=totals.on_hold) }}{% if totals.blocked %}{{ t('queue.blocked_n', n=totals.blocked) }}{% endif %}</span>
+      <span>{{ t('queue.summary', total=progress.total, done=progress.done, running=running|length) }}{% if totals.blocked %}{{ t('queue.blocked_n', n=totals.blocked) }}{% endif %}</span>
       <span class="num">{{ t('c.spend', tokens=progress.tokens|tokens, cost=progress.cost|money) }}</span>
     </p>
     {% if wave %}<p class="footnote">{{ t('queue.running_wave') }} <a href="/ui/p/{{ project }}/documents/{{ wave.id }}">{{ wave|ref }} · {{ wave.body.title }}</a>{% if side.waiting %} · <a class="accent" href="/ui/p/{{ project }}/approvals">{{ t('queue.waiting_on_you', n=side.waiting) }}</a>{% endif %}</p>
@@ -29,7 +29,7 @@
       <div class="entry__main">
         <a class="entry__title" href="/ui/p/{{ project }}/documents/{{ tk.id }}"><span class="dot" aria-hidden="true"></span>{{ tk.body.title }}</a>
         {% set summary = (tk.body.spec|spec_parts)[0] %}{% if summary %}<span class="entry__meta">{{ summary }}</span>{% endif %}
-        <span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %}{% if tk.body.plan_id in plans %} · {{ plans[tk.body.plan_id]|ref }} {{ plans[tk.body.plan_id].body.title }}{% endif %} · {{ t('queue.since', ago=tk.updated_at|ago) }}{% if tk.body.runs %} · {{ t('queue.attempt', n=tk.body.runs|length + 1) }}{% endif %}{% if tk.body.hold_before_merge %} · {{ t('queue.ends_hold') }}{% endif %}</span>
+        <span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %}{% if tk.body.plan_id in plans %} · {{ plans[tk.body.plan_id]|ref }} {{ plans[tk.body.plan_id].body.title }}{% endif %} · {{ t('queue.since', ago=tk.updated_at|ago) }}{% if tk.body.runs %} · {{ t('queue.attempt', n=tk.body.runs|length + 1) }}{% endif %}</span>
         {% set ev = now_doing.get(tk.id) %}{% if ev %}
         <a class="now__doing" href="/ui/p/{{ project }}/documents/{{ tk.id }}#live"><span class="now__role">{{ ev.role }}</span>
           <span class="now__what{{ ' is-error' if ev.kind == 'error' }}">{{ ev.text|truncate(120) }}</span><span class="faint">{{ ev.at|ago }}</span></a>
@@ -79,22 +79,6 @@
   {{ more('pending') }}
   {% else %}<p class="empty">{{ t('queue.nothing_queued') }}</p>{% endif %}
 </section>
-
-{% if columns.on_hold %}
-<section aria-labelledby="held-h">
-  <h2 id="held-h" class="is-warn">{{ t('queue.held') }} <span class="n">{{ totals.on_hold }}</span></h2>
-  <div class="entries">
-    {% for tk in columns.on_hold %}{% set run = (tk.body.runs or [none])[-1] %}
-    <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ tk.id }}">
-      <span class="entry__n">—</span>
-      <span class="entry__main"><span class="entry__title">{{ tk.body.title }}</span>
-        <span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %} · {{ t('queue.hold_clean') if run and run.review and run.review.verdict == 'pass' else t('queue.hold_plain') }} · {{ tk.updated_at|ago }}</span></span>
-      {{ ui.st('hold_before_merge') }}
-    </a>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
 
 {% if columns.in_pr %}
 <section aria-labelledby="in-pr-h">

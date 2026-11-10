@@ -69,6 +69,13 @@ async def migrate_legacy(conn: AsyncConnection) -> int:
     once the keys are gone there is nothing to do. Returns how many risks it proposed."""
     proposed = 0
     for project in await store.list_projects(conn):
+        for task in await store.list_documents(conn, project, type="task", status="on_hold", limit=None):
+            async with conn.transaction():
+                body = {**task["body"], "migration_note": "was on_hold; nothing waits before the merge any more, "
+                                                          "back to pending"}
+                body.pop("hold_before_merge", None)
+                await store.add_version(conn, None, task["id"], body)
+                await store.set_status(conn, task["id"], "pending")
         doc = await store.latest_of_type(conn, project, "gate_config")
         if not doc:
             continue

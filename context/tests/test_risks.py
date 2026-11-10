@@ -287,3 +287,75 @@ def test_start_migration_failure_is_logged_and_does_not_stop_the_context(db_url,
     monkeypatch.setattr(risks, "migrate_legacy", boom)
     asyncio.run(server._migrate_legacy())
     assert "migrate_legacy failed" in caplog.text
+
+
+def test_migrate_legacy_moves_on_hold_tasks_back_to_pending_with_a_note(run_db, project, indexer, monkeypatch):
+    async def only_this(conn):
+        return [project]
+
+    monkeypatch.setattr(store, "list_projects", only_this)
+
+    async def go(conn):
+        tid = await store.create_document(conn, indexer, project=project, type="task", status="on_hold",
+                                          body={"title": "t", "spec": "s", "hold_before_merge": True})
+        await conn.commit()
+        await risks.migrate_legacy(conn)
+        return await store.get_document(conn, tid)
+
+    task = run_db(go)
+    assert task["status"] == "pending" and task["version"] == 2
+    assert "on_hold" in task["body"]["migration_note"] and "hold_before_merge" not in task["body"]
+
+
+def test_migrate_legacy_twice_leaves_the_task_pending_at_version_2(run_db, project, indexer, monkeypatch):
+    async def only_this(conn):
+        return [project]
+
+    monkeypatch.setattr(store, "list_projects", only_this)
+
+    async def go(conn):
+        tid = await store.create_document(conn, indexer, project=project, type="task", status="on_hold",
+                                          body={"title": "t", "spec": "s"})
+        await conn.commit()
+        await risks.migrate_legacy(conn)
+        await risks.migrate_legacy(conn)
+        return await store.get_document(conn, tid)
+
+    task = run_db(go)
+    assert task["status"] == "pending" and task["version"] == 2
+
+
+def test_the_queue_and_approvals_show_no_hold_before_merge_after_the_migration(
+        db_url, indexer, monkeypatch, run_db, project):
+    from starlette.testclient import TestClient
+
+    async def get():
+        pool = psycopg_pool.AsyncConnectionPool(db_url, open=False, min_size=1, max_size=2)
+        await pool.open()
+        return pool, indexer
+
+    async def only_this(conn):
+        return [project]
+
+    async def setup(conn):
+        tid = await store.create_document(conn, indexer, project=project, type="task", status="on_hold",
+                                          body={"title": "Waiting task", "spec": "s"})
+        await conn.commit()
+        return tid
+
+    tid = run_db(setup)
+    monkeypatch.setattr(services, "get", get)
+    monkeypatch.setattr(store, "list_projects", only_this)
+    from autonome_context import web
+
+    assert "hold_before_merge" not in web.QUEUE_KINDS and "hold_before_merge" not in web.BLOCKING
+    with TestClient(server.build_app(), base_url="http://127.0.0.1:8765") as c:
+        before = c.get(f"/ui/p/{project}/approvals").text
+        assert "g-hold-before-merge" not in before and "Waiting task" not in before
+        run_db(risks.migrate_legacy)
+        for page in ("approvals", "queue", f"approvals?kind=hold_before_merge"):
+            text = c.get(f"/ui/p/{project}/{page}").text
+            assert "g-hold-before-merge" not in text and "Espera antes do merge" not in text
+            assert "Hold before merge" not in text and "held</span>" not in text
+        assert "Waiting task" in c.get(f"/ui/p/{project}/queue").text
+    assert run_db(lambda conn: store.get_document(conn, tid))["status"] == "pending"

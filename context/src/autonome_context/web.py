@@ -250,19 +250,18 @@ templates.env.filters["label"] = pass_context(lambda ctx, status: label(status, 
 
 # --- what is waiting on the human ----------------------------------------------------------------
 
-QUEUE_KINDS = ("plans", "held", "smoke_test", "hold_before_merge", "in_pr", "paused", "blocked", "after_merge", "decision",
+QUEUE_KINDS = ("plans", "held", "smoke_test", "in_pr", "paused", "blocked", "after_merge", "decision",
                "convention")
 
 
 # What holds up the queue. Decisions and conventions are reviewed when the human likes.
-BLOCKING = {"plans", "held", "smoke_test", "hold_before_merge", "in_pr", "paused", "blocked"}
+BLOCKING = {"plans", "held", "smoke_test", "in_pr", "paused", "blocked"}
 
 
 async def _queue(conn, project: str) -> list[dict]:
     """Everything only a human can move, most blocking first."""
     docs = lambda type, status: store.list_documents(conn, project, type=type, status=status)
-    items = [{"kind": "hold_before_merge", "doc": d} for d in await docs("task", "on_hold")]
-    items += [{"kind": "held", "doc": d} for d in await docs("plan", "held")]
+    items = [{"kind": "held", "doc": d} for d in await docs("plan", "held")]
     items += [{"kind": "smoke_test", "doc": d} for d in await docs("plan", "blocked")]
     items += [{"kind": "in_pr", "doc": d} for d in await docs("task", "in_pr") if store.task_pr(d)[1] != "auto"]  # auto: GitHub merges
     items += [{"kind": "paused", "doc": d} for d in await docs("task", "paused")]
@@ -335,7 +334,7 @@ async def _side(conn, project: str) -> dict:
         " max(d.created_at) from document d join project p on p.id = d.project_id where p.slug = %s",
         (project,))).fetchone()
     return {"waiting": len(waiting), "to_review": sum(i["kind"] == "after_merge" for i in queue), "running": status["running"],
-            "on_hold": status["on_hold"], "pending": status["pending"], "wave": waves[0] if waves else None,
+            "pending": status["pending"], "wave": waves[0] if waves else None,
             "paused": await store.project_pause(conn, project),
             "handoffs": handoffs, "last_handoff": last_handoff, "last_activity": last_activity}
 
@@ -496,7 +495,7 @@ def _progress(tasks: list[dict]) -> dict:
     tok, usd = (sum(x) for x in zip(*[_cost(t) for t in tasks])) if tasks else (0, 0.0)
     return {"total": len(live), "counts": c, "done": c["done"], "tokens": tok, "cost": usd,
             "bar": {"done": 100 * c["done"] / n, "running": 100 * (c["running"] + c["released"]) / n,
-                    "held": 100 * c["on_hold"] / n, "blocked": 100 * c["blocked"] / n}}
+                    "blocked": 100 * c["blocked"] / n}}
 
 
 async def _tasks_of(conn, plan_id: int) -> list[dict]:
@@ -530,8 +529,7 @@ def _stages(run: dict | None, status: str) -> list[tuple[str, str]]:
     outcome = run.get("outcome")
     if outcome == "merged":
         return [(n, "is-done") for n in names]
-    if outcome == "on_hold" or status in ("on_hold", "released"):
-        names[-1] = "hold_before_merge" if status == "on_hold" else "merge"
+    if status == "released":
         return [(n, "is-done") for n in names[:-1]] + [(names[-1], "is-current")]
     if review and review.get("verdict") == "fail":
         return [(n, "is-done") for n in names[:2]] + [(names[2], "is-failed"), (names[3], "")]
@@ -781,13 +779,12 @@ def _run_summary(feats: list[dict], gate_failures: Counter) -> dict:
                 "retries": gate_failures.get(t["id"], 0),
                 "review_rounds": max((r.get("review_rounds") or 0 for r in runs), default=0),
                 "duration_s": sum(r.get("duration_s") or 0 for r in runs), "tokens": tokens, "cost": cost,
-                "reason": last.get("reason") if t["status"] in ("blocked", "on_hold") else None,
+                "reason": last.get("reason") if t["status"] == "blocked" else None,
                 "after_merge": t["body"].get("after_merge_review"),
             })
     totals = {k: sum(r[k] for r in rows) for k in ("sessions", "retries", "review_rounds", "duration_s", "tokens", "cost")}
     counts = Counter(r["task"]["status"] for r in rows)
-    return {"rows": rows, "totals": totals, "merged": counts["done"], "blocked": counts["blocked"],
-            "held": counts["on_hold"]}
+    return {"rows": rows, "totals": totals, "merged": counts["done"], "blocked": counts["blocked"]}
 
 
 async def _plan(conn, plan: dict) -> dict:
@@ -1576,7 +1573,7 @@ async def queue_resume(request: Request) -> Response:
     return RedirectResponse(f"/ui/p/{project}/queue?{urlencode({'done': notice})}", status_code=303)
 
 
-QUEUE_COLUMNS = ["pending", "running", "on_hold", "released", "in_pr", "paused", "blocked", "done"]
+QUEUE_COLUMNS = ["pending", "running", "released", "in_pr", "paused", "blocked", "done"]
 COLUMN_LIMIT = {"pending": 12, "done": 12}
 
 

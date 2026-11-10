@@ -136,7 +136,7 @@
     <div class="card__head"><h2 class="card__title">{{ t('plan.progress') }}</h2></div>
     <div class="card__body">
       {{ ui.progress(progress, height='8px') }}
-      <dl class="kv">{% for s in ['done', 'running', 'on_hold', 'released', 'blocked', 'pending', 'abandoned'] if progress.counts[s] %}<dt>{{ ui.st(s, sm=true) }}</dt><dd class="num">{{ progress.counts[s] }}</dd>{% endfor %}</dl>
+      <dl class="kv">{% for s in ['done', 'running', 'released', 'blocked', 'pending', 'abandoned'] if progress.counts[s] %}<dt>{{ ui.st(s, sm=true) }}</dt><dd class="num">{{ progress.counts[s] }}</dd>{% endfor %}</dl>
       {% if cfg %}{{ ui.meter(t('plan.budget'), progress.tokens, cfg.budget.plan_tokens) }}{% endif %}
     </div>
   </div>

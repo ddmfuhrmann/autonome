@@ -47,7 +47,7 @@
     {% endif %}
     {% if side.running %}
     <span class="is-live">{{ ui.eq() }} {{ t('side.running') }}{% if side.wave %} {{ side.wave|ref }}{% endif %}</span>
-    <span>{{ t('side.counts', running=side.running, on_hold=side.on_hold, waiting=side.waiting) }}</span>
+    <span>{{ t('side.counts', running=side.running, waiting=side.waiting) }}</span>
     {% else %}
     <span>{{ t('side.idle', pending=side.pending) }}</span>
     {% endif %}

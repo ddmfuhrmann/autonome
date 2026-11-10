@@ -288,7 +288,7 @@ async def _detail(conn, kind: str, doc: dict, lang: str = i18n.DEFAULT) -> str:
         return "\n".join(filter(None, [T("mcp.paused"), spec, T("mcp.worktree", text=last.get("worktree", ""))]))
     if kind == "in_pr":
         return f"{T('mcp.in_pr', url=store.task_pr(doc)[0] or '')}\n{spec}"
-    if kind in ("blocked", "hold_before_merge"):
+    if kind == "blocked":
         return "\n".join(filter(None, [T("mcp.plan", id=b.get("plan_id")) if b.get("plan_id") else "",
                                          spec, T("mcp.branch", text=last.get("branch", "")),
                                          T("mcp.why_stopped", text=_cut(last.get("reason"))) if last.get("reason") else ""]))

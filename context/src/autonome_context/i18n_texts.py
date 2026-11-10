@@ -119,7 +119,7 @@ def _flat(fields: dict[str, tuple[str, str]], roles: dict[str, str]) -> dict[str
 
 # Labels of statuses, document types and search modes (`|label` in templates, `label()` in code).
 _STATUS_EN = {
-    "on_hold": "On hold", "in_pr": "In PR", "merge-failed": "Merge failed", "fts": "Full-text",
+    "in_pr": "In PR", "merge-failed": "Merge failed", "fts": "Full-text",
     "draft": "Draft", "approved": "Approved", "abandoned": "Abandoned", "done": "Done", "held": "Held",
     "blocked": "Blocked", "running": "Running", "pending": "Pending", "paused": "Paused", "released": "Released",
     "proposed": "Proposed", "active": "Active", "rejected": "Rejected", "accepted": "Accepted",
@@ -129,7 +129,7 @@ _STATUS_EN = {
     "backlog": "Backlog", "vector": "Vector", "hybrid": "Hybrid",
 }
 _STATUS_PT = {
-    "on_hold": "Em espera", "in_pr": "Em PR", "merge-failed": "Merge falhou", "fts": "Texto completo",
+    "in_pr": "Em PR", "merge-failed": "Merge falhou", "fts": "Texto completo",
     "draft": "Rascunho", "approved": "Aprovado", "abandoned": "Abandonado", "done": "Concluído", "held": "Retido",
     "blocked": "Bloqueado", "running": "Rodando", "pending": "Pendente", "paused": "Pausado", "released": "Liberado",
     "proposed": "Proposto", "active": "Ativo", "rejected": "Recusado", "accepted": "Aceito",
@@ -143,13 +143,11 @@ _STATUS_PT = {
 _ACTION_EN = {
     "plan.held.revised": "Accept revision", "plan.held.approved": "Keep original",
     "plan.blocked.approved": "Try again", "plan.blocked.done": "Accept as is",
-    "task.on_hold.released": "Release to merge", "task.on_hold.pending": "Play again",
     "task.blocked.pending": "Try again", "convention.proposed.active": "Adopt",
 }
 _ACTION_PT = {
     "plan.held.revised": "Aceitar revisão", "plan.held.approved": "Manter o original",
     "plan.blocked.approved": "Tentar de novo", "plan.blocked.done": "Aceitar como está",
-    "task.on_hold.released": "Liberar para o merge", "task.on_hold.pending": "Rodar de novo",
     "task.blocked.pending": "Tentar de novo", "convention.proposed.active": "Adotar",
 }
 _VERB_EN = {"approved": "Approve", "accepted": "Accept", "rejected": "Reject", "abandoned": "Abandon",
@@ -159,14 +157,12 @@ _VERB_PT = {"approved": "Aprovar", "accepted": "Aceitar", "rejected": "Recusar",
             "done": "Concluir"}
 _QUESTION_EN = {
     "wave.draft": "Approve the whole wave?", "plan.draft": "Approve this plan?",
-    "plan.held": "Accept the revised plan?", "plan.blocked": "The smoke_test kept failing. What now?",
-    "task.on_hold": "Release this task to merge?", "task.blocked": "Play it again?",
+    "plan.held": "Accept the revised plan?", "plan.blocked": "The smoke_test kept failing. What now?", "task.blocked": "Play it again?",
     "decision.proposed": "Accept this decision?", "convention.proposed": "Adopt this convention?",
 }
 _QUESTION_PT = {
     "wave.draft": "Aprovar a onda inteira?", "plan.draft": "Aprovar este plano?",
-    "plan.held": "Aceitar o plano revisado?", "plan.blocked": "O smoke_test continuou falhando. E agora?",
-    "task.on_hold": "Liberar esta task para o merge?", "task.blocked": "Rodar de novo?",
+    "plan.held": "Aceitar o plano revisado?", "plan.blocked": "O smoke_test continuou falhando. E agora?", "task.blocked": "Rodar de novo?",
     "decision.proposed": "Aceitar esta decisão?", "convention.proposed": "Adotar esta convenção?",
 }
 _EFFECT_EN = {
@@ -183,8 +179,6 @@ _EFFECT_EN = {
     "plan.blocked.approved": "One more smoke_test, with fresh fix rounds.",
     "plan.blocked.done": "The feature is done as it is; the plans after it may play.",
     "plan.blocked.abandoned": "The plan is dropped; plans that wait for it never start.",
-    "task.on_hold.released": "The runner merges the branch into main next.",
-    "task.on_hold.pending": "Back to pending: a new session plays it again.",
     "task.blocked.pending": "Back to pending: a new session plays it again.",
     "task.in_pr.pending": "Back to pending: a new session plays it again; the pull request stays on GitHub.",
     "task.blocked.abandoned": "The task is dropped; tasks that depend on it never start.",
@@ -211,8 +205,6 @@ _EFFECT_PT = {
     "plan.blocked.approved": "Mais um smoke_test, com rodadas de correção novas.",
     "plan.blocked.done": "A feature fica pronta como está; os planos depois dela podem rodar.",
     "plan.blocked.abandoned": "O plano é descartado; os planos que esperam por ele nunca começam.",
-    "task.on_hold.released": "O runner faz o merge da branch na main em seguida.",
-    "task.on_hold.pending": "Volta para pendente: uma sessão nova roda de novo.",
     "task.blocked.pending": "Volta para pendente: uma sessão nova roda de novo.",
     "task.in_pr.pending": "Volta para pendente: uma sessão nova roda de novo; o pull request fica no GitHub.",
     "task.blocked.abandoned": "A task é descartada; as tasks que dependem dela nunca começam.",

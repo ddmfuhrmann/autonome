@@ -79,7 +79,7 @@
 {% endmacro %}
 
 {% macro progress(p, height=none) -%}
-<div class="progress"{% if height %} style="height: {{ height }}"{% endif %} aria-hidden="true">{% for k in ['done', 'running', 'held', 'blocked'] if p.bar[k] %}<span class="p-{{ k }}" style="width: {{ '%.1f'|format(p.bar[k]) }}%"></span>{% endfor %}</div>
+<div class="progress"{% if height %} style="height: {{ height }}"{% endif %} aria-hidden="true">{% for k in ['done', 'running', 'blocked'] if p.bar[k] %}<span class="p-{{ k }}" style="width: {{ '%.1f'|format(p.bar[k]) }}%"></span>{% endfor %}</div>
 {%- endmacro %}
 
 {% macro meter(name, used, limit, fmt=none) -%}

@@ -22,9 +22,6 @@
   <div class="page-head__actions">{{ ui.head_danger(project, doc, actions) }}{% if last and last.branch %}<span class="mono muted" style="font-size: 12px">{{ t('task.branch', name=last.branch) }}</span>{% endif %}</div>
 </div>
 
-{% if doc.status == 'on_hold' and last %}
-<div class="callout callout--hold"><div><strong>{{ t('task.held_head') }}</strong> {{ t('task.held_clean') if last.review and last.review.verdict == 'pass' else t('task.held_plain') }}</div></div>
-{% endif %}
 {% set sat = runs|selectattr('satisfied_by')|list|last %}
 {% if sat and doc.status == 'done' %}
 <div class="callout"><div><strong>{{ t('task.satisfied_head') }} <span class="mono">{{ sat.satisfied_by }}</span></strong>{{ t('task.satisfied_tail') }}</div></div>
@@ -154,7 +151,6 @@
           {% if doc.layers %}<dt>{{ t('c.layer') }}</dt><dd>{% for l in doc.layers %}<span class="tag tag--layer">{{ l }}</span>{% endfor %}</dd>{% endif %}
           {% if b.depends_on %}<dt>{{ t('c.after') }}</dt><dd class="mono">{% for d in b.depends_on %}<a href="/ui/p/{{ project }}/documents/{{ d }}">{{ d|ref('task') }}</a>{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
           {% if b.after_plans %}<dt>{{ t('c.waits_for') }}</dt><dd class="mono">{% for p in b.after_plans %}<a href="/ui/p/{{ project }}/documents/{{ p }}">{{ p|ref('plan') }}</a>{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
-          {% if b.hold_before_merge %}<dt>{{ t('c.hold_before_merge') }}</dt><dd>{{ t('task.waits_for_you') }}</dd>{% endif %}
           {% if b.source %}<dt>{{ t('c.source') }}</dt><dd>{{ b.source }}</dd>{% endif %}
           {% if b.adds_gates %}<dt>{{ t('c.adds_gates') }}</dt><dd>{% for g in b.adds_gates %}<span class="tag tag--gate">{{ g.name }}</span>{% endfor %}</dd>{% endif %}
         </dl>

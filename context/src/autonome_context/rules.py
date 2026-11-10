@@ -29,7 +29,6 @@ TRANSITIONS: dict[tuple[str, str, str], set[str]] = {
     ("task", "pending", "running"): {"runner"},
     ("task", "running", "done"): {"runner"},
     ("task", "running", "blocked"): {"runner"},
-    ("task", "running", "on_hold"): {"runner"},
     ("task", "running", "pending"): {"runner"},  # interrupted run, try again later
     ("task", "running", "paused"): {"runner"},  # the queue was paused; the session and worktree are kept
     ("task", "running", "in_pr"): {"runner"},  # the branch was pushed and a pull request opened (run carries pr_url, pr_mode)
@@ -38,10 +37,8 @@ TRANSITIONS: dict[tuple[str, str, str], set[str]] = {
     ("task", "in_pr", "pending"): {"human"},
     # paused -> pending happens only in store.resume_project (it sets the status itself, not through here)
     ("task", "paused", "abandoned"): {"human"},
-    ("task", "on_hold", "released"): {"human"},
-    ("task", "on_hold", "pending"): {"human"},  # rejected at the hold before merge: run it again
     ("task", "released", "done"): {"runner"},
-    ("task", "released", "in_pr"): {"runner"},  # released from the hold before merge, and merge.mode is pr
+    ("task", "released", "in_pr"): {"runner"},  # merge.mode is pr
     ("task", "released", "pending"): {"runner"},  # could not merge (conflict, gates on top of main)
     ("task", "blocked", "pending"): {"human"},
     ("task", "blocked", "abandoned"): {"human"},

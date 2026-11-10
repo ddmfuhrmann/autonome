@@ -157,7 +157,7 @@ def test_the_settings_texts_of_a_pt_br_project_are_in_portuguese(client, project
 
 
 def _follow_up_data(run_db, indexer, project):
-    """One of each thing the follow-up pages show: a wave and its plan, tasks held, blocked, merged with a
+    """One of each thing the follow-up pages show: a wave and its plan, tasks pending, blocked, merged with a
     review, a proposed decision and convention, a living doc."""
     from autonome_context import plans, rules
     from autonome_context.plans import PlanBody, TaskSpec, WaveBody, WaveFeature
@@ -172,7 +172,7 @@ def _follow_up_data(run_db, indexer, project):
         one, two, three = (await plans.approve_wave(conn, indexer, wave))[plan]
         run = {"outcome": "merged", "tokens": 10, "cost_usd": 0.1, "merged_sha": "a3f9c1e0d4b5", "diff": "",
                "review": {"verdict": "pass", "findings": [{"severity": "low", "issue": "x"}]}}
-        for task, to, extra in [(one, "done", run), (two, "on_hold", {"outcome": "on_hold", "review": run["review"]}),
+        for task, to, extra in [(one, "done", run), (two, "pending", {"outcome": "interrupted", "review": run["review"]}),
                                 (three, "blocked", {"outcome": "blocked", "reason": "stuck"})]:
             await rules.transition(conn, task, "running", "runner")
             await rules.transition(conn, task, to, "runner")

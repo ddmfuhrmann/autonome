@@ -8,7 +8,6 @@
 {%- if d.type == 'wave' %} · {{ t('appr.wave_counts', plans=item.plans|length, tasks=item.plans|select|map(attribute='body')|map(attribute='tasks')|map('length')|sum) }}{% set gates = item.plans|select|map(attribute='body')|map(attribute='gates')|select|sum(start=[])|map(attribute='name')|list %}{% if gates %} · {{ t('appr.proposes_gates', names=gates|join(', ')) if gates|length > 1 else t('appr.proposes_gate', names=gates|join(', ')) }}{% endif %}
 {%- elif item.kind == 'held' %} · {{ t('appr.pf_proposed') if d.body.preflight and d.body.preflight.plan else t('appr.pf_held') }}
 {%- elif item.kind == 'smoke_test' %} · {{ t('appr.smoke_failed') }}
-{%- elif item.kind == 'hold_before_merge' %} · {{ t('appr.gates_passed_reviewer', verdict=item.last.review.verdict) if item.last and item.last.review else t('appr.gates_passed') }}
 {%- elif item.kind == 'in_pr' %} · {{ t('appr.pr_open') }}
 {%- elif item.kind == 'paused' %} · {{ t('appr.queue_paused') }}
 {%- elif item.kind == 'blocked' %}{% set run = (d.body.runs or [none])[-1] %}{% if run and (run.reason or run.outcome) %} · {{ (run.reason or run.outcome).split('\n')[0]|truncate(90) }}{% endif %}
@@ -26,12 +25,7 @@
   </div>
   <span class="entry__side">{{ d.updated_at|ago }}</span>
   <div class="entry__detail">
-    {% if item.kind == 'hold_before_merge' %}
-      <div class="callout callout--hold"><div><strong>{{ t('appr.why_stopped') }}</strong> {{ t('appr.hold_why') }}
-        {% if item.last and item.last.review %}{{ t('appr.reviewer', verdict=item.last.review.verdict) }}{% if item.last.review.findings %}, {{ t('appr.finding_other', n=item.last.review.findings|length) if item.last.review.findings|length > 1 else t('appr.finding_one', n=1) }}{% endif %}.{% endif %}</div></div>
-      {% if item.last and item.last.diff %}{{ ui.diff(item.last.diff, open_files=1) }}
-      {% elif item.last and item.last.diff_stat %}<pre class="code">{{ item.last.diff_stat }}</pre>{% endif %}
-    {% elif item.kind == 'in_pr' %}{% set pr = (d.body.runs or [])|selectattr('pr_url')|list|last %}
+    {% if item.kind == 'in_pr' %}{% set pr = (d.body.runs or [])|selectattr('pr_url')|list|last %}
       <div class="callout callout--hold"><div><strong>{{ t('appr.pr_wait') }}</strong>{% if pr %} <a class="accent" href="{{ pr.pr_url }}" target="_blank" rel="noopener noreferrer">{{ pr.pr_url }}</a>{% endif %}</div></div>
     {% elif item.kind == 'paused' %}{% set run = (d.body.runs or [none])[-1] %}
       <div class="callout callout--hold"><div><strong>{{ t('appr.paused_head') }}</strong> {{ t('appr.paused_a') }}{% if run and run.worktree %} {{ t('appr.and_worktree') }} <span class="mono">{{ run.worktree }}</span>{% endif %} {{ t('appr.paused_b') }}</div></div>
@@ -103,7 +97,6 @@
 
     {% call ui.decision(project, d, item.actions, next=here) %}
       {% if d.type == 'wave' %}<a class="note" href="/ui/p/{{ project }}/documents/{{ d.id }}">{{ t('appr.review_plans') }}</a>
-      {% elif item.kind == 'hold_before_merge' %}<a class="note" href="/ui/p/{{ project }}/documents/{{ d.id }}#diff">{{ t('appr.full_diff') }}</a>
       {% elif item.kind == 'held' %}<a class="note" href="/ui/p/{{ project }}/documents/{{ d.id }}#preflight">{{ t('appr.preflight') }}</a>{% endif %}
     {% endcall %}
   </div>
@@ -123,7 +116,6 @@
   ('g-plans', t('appr.g_plans'), items|selectattr('kind', 'equalto', 'plans')|rejectattr('doc.type', 'equalto', 'wave')|list, '', t('appr.n_plans')),
   ('g-held', t('appr.g_held'), items|selectattr('kind', 'equalto', 'held')|list, 'is-warn', t('appr.n_held')),
   ('g-smoke-test', t('appr.g_smoke'), items|selectattr('kind', 'equalto', 'smoke_test')|list, 'is-stop', t('appr.n_smoke')),
-  ('g-hold-before-merge', t('appr.g_hold'), items|selectattr('kind', 'equalto', 'hold_before_merge')|list, 'is-warn', t('appr.n_hold')),
   ('g-paused', t('appr.g_paused'), items|selectattr('kind', 'equalto', 'paused')|list, 'is-warn', t('appr.n_paused')),
   ('g-blocked', t('appr.g_blocked'), items|selectattr('kind', 'equalto', 'blocked')|list, 'is-stop', t('appr.n_blocked')),
   ('g-after-merge', t('appr.g_after_merge'), items|selectattr('kind', 'equalto', 'after_merge')|list, '', t('appr.g_after_merge')),
@@ -135,7 +127,7 @@
 <header class="page-head">
   <div class="page-head__text">
     <h1>{{ t('nav.approvals') }}</h1>
-    <p class="subtitle">{% if kind %}{{ kinds[kind] }} · {{ items|length }}{% else %}{{ t('appr.waiting', n=total) }}{% if counts['hold_before_merge'] %}{{ t('appr.held_n', n=counts['hold_before_merge']) }}{% endif %}{% if counts['blocked'] %}{{ t('appr.blocked_n', n=counts['blocked']) }}{% endif %}{% set np = counts['plans'] + counts['held'] + counts['smoke_test'] %}{% if np %}{{ t('appr.plan_other', n=np) if np > 1 else t('appr.plan_one', n=np) }}{% endif %}{% if oldest %}{{ t('appr.oldest', ago=oldest.doc.created_at|ago) }}{% endif %}{% endif %}</p>
+    <p class="subtitle">{% if kind %}{{ kinds[kind] }} · {{ items|length }}{% else %}{{ t('appr.waiting', n=total) }}{% if counts['blocked'] %}{{ t('appr.blocked_n', n=counts['blocked']) }}{% endif %}{% set np = counts['plans'] + counts['held'] + counts['smoke_test'] %}{% if np %}{{ t('appr.plan_other', n=np) if np > 1 else t('appr.plan_one', n=np) }}{% endif %}{% if oldest %}{{ t('appr.oldest', ago=oldest.doc.created_at|ago) }}{% endif %}{% endif %}</p>
     <p class="footnote">{{ t('appr.footnote') }}</p>
   </div>
 </header>
