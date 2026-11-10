@@ -24,7 +24,10 @@ Rules:
   have zero to two. Set `deviation` to true only when the choice departs from the plan (an option
   other than the one its `design` chose counts) or a
   convention: those are judged by the runner's triage when the project has it on, else they wait
-  for the human's review; the others are recorded as decisions in effect.
+  for the human's review; the others are recorded as decisions in effect. Write each `title` in product
+  language, what was chosen and what it means for whoever uses the product, with no backticks, function
+  or file names ("Floor set in the project config, not on the command line"); the technical detail goes
+  in the `rationale`.
 - human_choice: set `human_choice: {"quote": "..."}` on a decision only when the transcript shows a
   message from the human choosing that option (answering a question with it, approving the proposal,
   asking for it explicitly). `quote` is the human's own words, at most 300 characters. The agent

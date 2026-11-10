@@ -57,7 +57,9 @@ A convention that does not hold is a problem of its own: fixing only the finding
 **2. Debt: what merged work left open.** `loose_ends` and the `open_debt` of the wave's plans that
 are real defects in the code (a test that cannot fail or is missing for a named case, a probe in the
 wrong scope, a requirement not met, duplicated code) become tasks of one `plan_draft` with feature
-`maintenance`, each task citing the findings and the tasks they came from. Group them by file or
+`maintenance`, each task citing the findings and the tasks they came from. Write each task's title
+as what changes in the product, with no backticks or file names, and open its spec with one line on
+what changes for whoever uses the product. Group them by file or
 feature, so a task stays within `task_size`, never one task per finding. Leave out what is only a
 record to keep (a deviation the handoff already explains), a style nit, and what a later plan or an
 earlier debt plan already covers. A convention or gate for the same findings does not replace the

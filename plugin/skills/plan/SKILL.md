@@ -124,10 +124,13 @@ to be scanned, never a paragraph:
 - `goal`: one or two sentences, what changes and for whom.
 - `context`: short sections under bold labels (**Today**, **Lessons from earlier work**, **Constraints**),
   lists over prose.
-- each task's `spec`, in Markdown:
+- each task's `title`: in the style of the plan's title, what changes in the product, with no function,
+  class or file name and no backticks ("Wishlist stops accepting a 101st item", not "Add `WishlistRepository.count`").
+- each task's `spec`, in Markdown, opens with one line for whoever uses the product: what changes for
+  them (the same line the title promises, in a full sentence), never an instruction to the agent:
 
   ```
-  One line on what changes.
+  Someone saving a 101st wishlist item now gets a clear error instead of a silent failure.
 
   **Where**
   - `app/ledger/repository.py`: new `LedgerRepository`
@@ -281,7 +284,8 @@ it in the UI.
 - **Grill the wave first**: its goal, the list of features, what is out of scope for the whole wave,
   and the order. Then go feature by feature, still one question per message, only on what changes
   that feature's plan. Do not re-ask what the wave already settled.
-- **Plan every feature fully now**, as in section 3, each with its own `feature` slug. Two new
+- **Plan every feature fully now**, as in section 3 (task titles and the product line that opens each
+  spec included), each with its own `feature` slug. Two new
   features in the wave must not describe the same capability: if they would, they are one feature.
   A feature
   that builds on another names the other's files, entities and endpoints as that plan defines them.
