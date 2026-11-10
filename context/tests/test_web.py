@@ -388,7 +388,7 @@ def test_an_after_merge_item_says_why_it_came_and_what_to_check(client, project,
 
     page = client.get(f"/ui/p/{project}/approvals?kind=after_merge").text
     assert "feature wallet is in review_after_merge" in page and "git show a3f9c1e0d4" in page
-    assert re.search(r"<details><summary[^>]*>Spec</summary>.*debit the wallet", page, re.S)
+    assert "debit the wallet" in page and "Details for the agent" not in page
 
 
 def test_a_running_task_shows_what_its_session_is_doing(client, project, run_db, indexer, monkeypatch):
@@ -831,3 +831,95 @@ def test_a_note_written_with_a_listed_fix_option_is_kept_in_the_fix_spec(client,
     assert r.status_code == 200
     [fix] = [t for t in run_db(lambda c: store.list_documents(c, project, type="task")) if t["body"]["title"].startswith("Fix:")]
     assert "balance drops" in fix["body"]["spec"] and "only when the wallet is frozen" in fix["body"]["spec"]
+
+
+def _task_page(client, project, run_db, indexer, spec):
+    async def go(conn):
+        await add_feature(conn, project, "links")
+        plan_id = await plans.draft(conn, indexer, project, "links", [], PlanBody(
+            title="Links", goal="g", tasks=[TaskSpec(title="t", spec=spec)]))
+        [task] = await plans.approve(conn, indexer, plan_id)
+        await conn.commit()
+        return task
+
+    return client.get(f"/ui/p/{project}/documents/{run_db(go)}").text
+
+
+def test_a_task_spec_shows_its_first_line_and_folds_the_rest(client, project, run_db, indexer):
+    page = _task_page(client, project, run_db, indexer, "Users see their link count.\n\n**Where** `app.py`\n\n**How** count rows")
+    assert "Users see their link count." in page
+    details = re.search(r"<details class=\"task-spec\">(.*?)</details>", page, re.S).group(1)
+    assert "Details for the agent" in details and "count rows" in details
+    assert "Users see their link count." not in details
+    assert "<details class=\"task-spec\" open" not in page
+
+
+def test_a_one_line_task_spec_has_no_empty_details(client, project, run_db, indexer):
+    page = _task_page(client, project, run_db, indexer, "Users see their link count.")
+    assert "Users see their link count." in page
+    assert "Details for the agent" not in page and 'class="task-spec"' not in page
+
+
+def test_spec_parts_splits_the_product_sentence_from_the_detail():
+    assert web.spec_parts("\n One.\n\nTwo\nThree\n") == ("One.", "Two\nThree")
+    assert web.spec_parts("One.") == ("One.", "")
+    assert web.spec_parts(None) == ("", "")
+
+
+SPEC = "Frase.\n\n**Where** onde-fica\n\n**How** como-fazer"
+
+
+def _outside_details(page):
+    return re.sub(r"<details.*?</details>", "", page, flags=re.S)
+
+
+def test_the_queue_shows_the_sentence_of_pending_and_running_tasks(client, project, run_db, indexer):
+    async def go(conn):
+        await add_feature(conn, project, "links")
+        plan_id = await plans.draft(conn, indexer, project, "links", [], PlanBody(
+            title="Links", goal="g", tasks=[TaskSpec(title="First", spec=SPEC), TaskSpec(title="Second", spec=SPEC)]))
+        first, _ = await plans.approve(conn, indexer, plan_id)
+        await rules.transition(conn, first, "running", "runner")
+        await conn.commit()
+
+    run_db(go)
+    page = client.get(f"/ui/p/{project}/queue").text
+    assert page.count("Frase.") == 2
+    assert "onde-fica" not in page and "como-fazer" not in page
+
+
+def test_the_plan_page_shows_the_sentence_and_folds_the_agent_detail(client, project, run_db, indexer):
+    async def go(conn):
+        await add_feature(conn, project, "links")
+        plan_id = await plans.draft(conn, indexer, project, "links", [], PlanBody(
+            title="Links", goal="g", tasks=[TaskSpec(title="First", spec=SPEC)]))
+        await conn.commit()
+        return plan_id
+
+    page = client.get(f"/ui/p/{project}/documents/{run_db(go)}").text
+    assert "Frase." in _outside_details(page)
+    assert "onde-fica" not in _outside_details(page)
+    details = re.search(r"<details class=\"task-spec\">(.*?)</details>", page, re.S).group(1)
+    assert "Details for the agent" in details and "como-fazer" in details and "Frase." not in details
+    assert '<details class="task-spec" open' not in page
+
+
+def test_approvals_show_the_sentence_and_fold_the_agent_detail_after_merge(client, project, run_db, indexer):
+    async def go(conn):
+        await add_feature(conn, project, "wallet")
+        async with conn.transaction():
+            await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": "review_after_merge: {features: [wallet*]}\n"})
+        plan_id = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
+            title="Wallet", goal="g", tasks=[TaskSpec(title="Debit", spec=SPEC)]))
+        [task] = await plans.approve(conn, indexer, plan_id)
+        await conn.commit()
+        return task
+
+    task = run_db(go)
+    client.post(f"/api/tasks/{task}/transition", json={"to": "running"})
+    r = client.post(f"/api/tasks/{task}/transition", json={"to": "done", "run": {"outcome": "merged", "merged_sha": "a3f9c1e0d4b5"}})
+    assert r.status_code == 200
+    page = client.get(f"/ui/p/{project}/approvals?kind=after_merge").text
+    # the MCP action text ("Spec: ...") still carries the whole spec; the card adds the sentence and the folded rest
+    assert '<span class="entry__meta">Frase.</span>' in page
+    assert re.search(r"<details><summary[^>]*>Details for the agent</summary>.*como-fazer", page, re.S)

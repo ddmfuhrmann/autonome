@@ -91,6 +91,15 @@ def _md_inline(v) -> Markup:
 templates.env.filters["mdi"] = _md_inline
 
 
+def spec_parts(spec) -> tuple[str, str]:
+    """A task spec as (summary, details): the first non-empty line is the product sentence, the rest is for the agent."""
+    lines = str(spec or "").strip().splitlines()
+    return (lines[0].strip(), "\n".join(lines[1:]).strip()) if lines else ("", "")
+
+
+templates.env.filters["spec_parts"] = spec_parts
+
+
 def _table_cols(rows: list) -> list[tuple[str, str]]:
     """Columns of a list of objects as (key, width): `short` (never wraps), `mid` or `long` (takes the
     room left). JSONB sorts keys by length, so order them for reading: known keys first, then the text, the rest."""

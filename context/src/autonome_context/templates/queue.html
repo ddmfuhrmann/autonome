@@ -28,6 +28,7 @@
     <div class="entry entry--big">
       <div class="entry__main">
         <a class="entry__title" href="/ui/p/{{ project }}/documents/{{ tk.id }}"><span class="dot" aria-hidden="true"></span>{{ tk.body.title }}</a>
+        {% set summary = (tk.body.spec|spec_parts)[0] %}{% if summary %}<span class="entry__meta">{{ summary }}</span>{% endif %}
         <span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %}{% if tk.body.plan_id in plans %} · {{ plans[tk.body.plan_id]|ref }} {{ plans[tk.body.plan_id].body.title }}{% endif %} · {{ t('queue.since', ago=tk.updated_at|ago) }}{% if tk.body.runs %} · {{ t('queue.attempt', n=tk.body.runs|length + 1) }}{% endif %}{% if tk.body.hold_before_merge %} · {{ t('queue.ends_hold') }}{% endif %}</span>
         {% set ev = now_doing.get(tk.id) %}{% if ev %}
         <a class="now__doing" href="/ui/p/{{ project }}/documents/{{ tk.id }}#live"><span class="now__role">{{ ev.role }}</span>
@@ -69,6 +70,7 @@
     <a class="entry" style="--cols: 32px minmax(0, 1fr) auto" href="/ui/p/{{ project }}/documents/{{ tk.id }}">
       <span class="entry__n">{{ loop.index }}</span>
       <span class="entry__main"><span class="entry__title">{{ tk.body.title }}</span>
+        {% set summary = (tk.body.spec|spec_parts)[0] %}{% if summary %}<span class="entry__meta">{{ summary }}</span>{% endif %}
         <span class="entry__meta">{{ tk|ref }}{% if tk.feature %} · {{ tk.feature }}{% endif %}{% if tk.body.plan_id in plans %} · {{ plan_of(tk) }}{% endif %}{% if deps %} · {{ t('queue.after') }} {% for d in deps %}{{ d|ref('task') }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}{% if waits %} · {{ t('queue.waits_for') }} {% for p in waits %}{{ p|ref('plan') }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</span></span>
       <span class="entry__side">{{ t('queue.waiting') if deps or waits else t('queue.queued') }}</span>
     </a>

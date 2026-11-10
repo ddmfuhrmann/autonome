@@ -76,8 +76,10 @@
       {% endfor %}</tbody>
       {% else %}
       <thead><tr><th>#</th><th>{{ t('col.task') }}</th><th>{{ t('col.depends_on') }}</th><th>{{ t('col.layer') }}</th><th>{{ t('col.acceptance') }}</th></tr></thead>
+      {% set agent_details = t('c.agent_details') %}
       <tbody>{% for t in b.tasks %}
-        <tr><td class="mono">{{ loop.index }}</td><td><details class="task-spec"><summary><strong>{{ t.title }}</strong></summary><div class="prose" style="font-size: 13px">{{ t.spec|md }}</div></details></td>
+        {% set sp = t.spec|spec_parts %}
+        <tr><td class="mono">{{ loop.index }}</td><td><strong>{{ t.title }}</strong><div class="prose" style="font-size: 13px"><p>{{ sp[0]|mdi }}</p></div>{% if sp[1] %}<details class="task-spec"><summary class="muted">{{ agent_details }}</summary><div class="prose" style="font-size: 13px">{{ sp[1]|md }}</div></details>{% endif %}</td>
           <td class="mono">{{ t.depends_on|join(', ') or '—' }}</td><td>{% for l in t.layers %}<span class="tag">{{ l }}</span>{% endfor %}</td>
           <td style="font-size: 12px"><ul class="checklist">{% for a in t.acceptance %}<li>{{ a|mdi }}</li>{% endfor %}</ul></td></tr>
       {% endfor %}</tbody>

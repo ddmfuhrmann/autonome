@@ -21,6 +21,7 @@
 <article class="entry{{ ' entry--big' if d.type == 'wave' }}" aria-labelledby="q{{ d.id }}">
   <div class="entry__main">
     <a class="entry__title" id="q{{ d.id }}" href="/ui/p/{{ project }}/documents/{{ d.id }}">{{ d.body.title or d.body.summary|truncate(120) }}</a>
+    {% set summary = (d.body.spec|spec_parts)[0] %}{% if summary %}<span class="entry__meta">{{ summary }}</span>{% endif %}
     <span class="entry__meta">{{ meta(item) }}</span>
   </div>
   <span class="entry__side">{{ d.updated_at|ago }}</span>
@@ -84,7 +85,7 @@
       <p class="muted" style="font-size: 13px">{{ t('appr.merged_head') }}{% if run and run.merged_sha %} {{ t('appr.merged_as') }} <span class="mono">{{ run.merged_sha[:7] }}</span>{% endif %}{{ t('appr.merged_tail') }}
         {% if run and run.review %}{{ t('appr.reviewer', verdict=run.review.verdict) }}{% if run.review.findings %} · {{ t('appr.note_other', n=run.review.findings|length) if run.review.findings|length > 1 else t('appr.note_one', n=1) }}{% endif %}.{% endif %}
         {{ t('appr.gate_failures_one', n=item.gate_failures) if item.gate_failures == 1 else t('appr.gate_failures_other', n=item.gate_failures) }}</p>
-      {% if d.body.spec %}<details><summary class="muted" style="cursor: pointer; font-size: 13px">{{ t('c.spec') }}</summary><div class="prose prose--sm">{{ d.body.spec|md }}</div></details>{% endif %}
+      {% set rest = (d.body.spec|spec_parts)[1] %}{% if rest %}<details><summary class="muted" style="cursor: pointer; font-size: 13px">{{ t('c.agent_details') }}</summary><div class="prose prose--sm">{{ rest|md }}</div></details>{% endif %}
       {% if run and run.diff %}<details><summary class="muted" style="cursor: pointer; font-size: 13px">{{ t('c.diff') }}{% if run.diff_stat %} · {{ run.diff_stat.strip().splitlines()[-1] }}{% endif %}</summary>{{ ui.diff(run.diff, open_files=0) }}</details>{% endif %}
       <div class="decision__actions">
         <form method="post" action="/ui/p/{{ project }}/documents/{{ d.id }}/after-merge-review"><input type="hidden" name="next" value="{{ here }}"><button class="btn btn--approve" name="verdict" value="reviewed" type="submit">{{ t('mcp.review.reviewed') }}</button></form>

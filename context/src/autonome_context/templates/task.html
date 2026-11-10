@@ -70,7 +70,9 @@
   <section class="card" id="spec">
     <div class="card__head"><h2 class="card__title">{{ t('c.spec') }}</h2></div>
     <div class="card__body">
-      <div class="prose">{{ b.spec|md }}</div>
+      {% set sp = b.spec|spec_parts %}
+      <div class="prose"><p>{{ sp[0]|mdi }}</p></div>
+      {% if sp[1] %}<details class="task-spec"><summary>{{ t('c.agent_details') }}</summary><div class="prose">{{ sp[1]|md }}</div></details>{% endif %}
       {% if b.acceptance %}<h3>{{ t('c.acceptance') }}</h3><ul class="checklist">{% for a in b.acceptance %}<li class="{{ 'is-met' if doc.status == 'done' }}">{{ a|mdi }}</li>{% endfor %}</ul>{% endif %}
     </div>
   </section>

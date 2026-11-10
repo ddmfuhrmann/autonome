@@ -6,6 +6,7 @@ _ROWS: list[tuple[str, str, str]] = [
     ("c.live", "Live", "Ao vivo"),
     ("c.all", "All", "Todos"),
     ("c.spec", "Spec", "Spec"),
+    ("c.agent_details", "Details for the agent", "Detalhes para o agente"),
     ("c.diff", "Diff", "Diff"),
     ("c.goal", "Goal", "Objetivo"),
     ("c.acceptance", "Acceptance criteria", "Critérios de aceite"),
