@@ -78,7 +78,7 @@
     {% elif item.kind == 'after_merge' %}{% set run = (d.body.runs or [none])[-1] %}
       {% set ends = (d.body.after_merge_review or {}).loose_ends or [] %}
       {{ rv.card(item.card) }}
-      <p><strong>{{ t('appr.am_label') }}</strong> {{ t('appr.am_feature', feature=d.feature) }}</p>
+      <p><strong>{{ t('appr.am_label') }}</strong> {% if (d.body.after_merge_review or {}).risks %}{{ t('appr.am_risk', risks=d.body.after_merge_review.risks|map(attribute='title')|join(', ')) }}{% else %}{{ t('appr.am_feature', feature=d.feature) }}{% endif %}</p>
       {% if run and run.merged_sha %}<p class="muted" style="font-size: 13px">{{ t('appr.look_a') }} <span class="mono">git show {{ run.merged_sha[:10] }}</span></p>{% endif %}
       {% if item.gates %}<ul class="gates">{% for g in item.gates %}<li>{{ ui.st('passed' if g.passed else 'failed', sm=true) }}{{ g.gate }}</li>{% endfor %}</ul>{% endif %}
       {% if ends %}<div class="callout callout--hold"><div><strong>{{ t('appr.left_open') }}</strong><ul>{% for e in ends %}<li>{{ e }}</li>{% endfor %}</ul></div></div>{% endif %}

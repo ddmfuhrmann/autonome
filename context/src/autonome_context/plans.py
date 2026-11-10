@@ -650,7 +650,7 @@ async def after_merge_reviewed(conn: AsyncConnection, indexer: store.Indexer, ta
 
 
 async def after_merge_fix(conn: AsyncConnection, indexer: store.Indexer, task_id: int, reason: str,
-                          acceptance: list[str] | None = None) -> dict:
+                          acceptance: list[str] | None = None, risk_ids: list[int] = ()) -> dict:
     """Human-only. Review forward: what needs fixing in merged work becomes a new task, never a block.
     The acceptance of the fix task is the chosen option's, when there is one."""
     reason = reason.strip()
@@ -669,7 +669,7 @@ async def after_merge_fix(conn: AsyncConnection, indexer: store.Indexer, task_id
         await store.add_version(conn, indexer, task_id, {**b, "after_merge_review": {
             "status": "fix", "at": _now(), "reason": reason, "fix_task_id": fix["task_id"]}})
         await risks.record_escape(conn, indexer, task["project"], f"Fix: {b['title']}", "after_merge_fix",
-                                  risks.touched_paths((b.get("runs") or [{}])[-1]), str(task_id), feature=task["feature"])
+                                  risks.touched_paths((b.get("runs") or [{}])[-1]), str(task_id), risk_ids=list(risk_ids), feature=task["feature"])
     return {"status": "fix", **fix}
 
 

@@ -154,6 +154,7 @@ _ROWS: list[tuple[str, str, str]] = [
     ("appr.adds_gates", "adds gates {names}", "adiciona os gates {names}"),
     ("appr.adds_conventions", "adds conventions {names}", "adiciona as convenções {names}"),
     ("appr.am_label", "Review after merge:", "Revisão depois do merge:"),
+    ("appr.am_risk", "it came because it touches the risk {risks}.", "chegou porque toca o risco {risks}."),
     ("appr.am_feature", "feature {feature} is flagged for review after merge (see Risks).", "a feature {feature} está marcada para revisão depois do merge (veja Riscos)."),
     ("appr.look_a", "Look at the change with", "Veja a mudança com"),
     ("appr.left_open", "Left open at merge", "Ficou em aberto no merge"),

@@ -309,10 +309,12 @@ async def _detail(conn, kind: str, doc: dict, lang: str = i18n.DEFAULT) -> str:
         return plans.plan_summary(doc)
     if kind == "after_merge":
         ends = (b.get("after_merge_review") or {}).get("loose_ends") or []
+        touched = (b.get("after_merge_review") or {}).get("risks") or []
         sha = str(last.get("merged_sha", ""))[:10]
         gates = await store.last_gate_results(conn, doc["id"])
         return "\n".join(filter(None, [
-            T("mcp.after_merge", feature=doc["feature"]),
+            T("mcp.after_merge_risk", risks=", ".join(r["title"] for r in touched)) if touched
+            else T("mcp.after_merge", feature=doc["feature"]),
             T("mcp.merged_as", sha=sha) if sha else "",
             T("mcp.gates_last", gates=", ".join(
                 f"{g['gate']} {T('mcp.gate_passed' if g['passed'] else 'mcp.gate_failed')}" for g in gates)) if gates else "",
@@ -421,7 +423,8 @@ async def approval_resolve(
                 await plans.after_merge_reviewed(conn, indexer, doc_id)
                 return {"status": "reviewed", "human": "approved", "url": link}
             if action == "fix":
-                fix = await plans.after_merge_fix(conn, indexer, doc_id, reason, fix_chosen[1] if fix_chosen else None)
+                fix = await plans.after_merge_fix(conn, indexer, doc_id, reason, fix_chosen[1] if fix_chosen else None,
+                                                  risk_ids=cards.fix_risk_ids(doc, option))
                 return {"status": "fix queued", "fix_task_id": fix["task_id"], "human": "approved", "url": link}
             return {"status": await web.decide(conn, indexer, doc, action, option, reason), "human": "approved", "url": link}
         except rules.Forbidden as e:

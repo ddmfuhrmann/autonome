@@ -142,9 +142,19 @@ def fix_options(task: dict, extra: list[dict] | tuple = ()) -> list[dict]:
     """What the fix task could prove, to ask for a fix with: each acceptance item of the merged task, then the
     extra sources (dicts with text and source, e.g. risks), then "other" (free text). Ids are 1, 2, ... then "other"."""
     items = [(str(a), "acceptance") for a in (task.get("body") or {}).get("acceptance") or []]
+    items += [(str(r["what_can_go_wrong"]), f"risk:{r['id']}")
+              for r in ((task.get("body") or {}).get("after_merge_review") or {}).get("risks") or []
+              if r.get("what_can_go_wrong")]
     items += [(str(e["text"]), str(e.get("source") or "extra")) for e in extra]
     out = [{"id": str(i), "text": text, "source": source} for i, (text, source) in enumerate(items, start=1)]
     return out + [{"id": OTHER, "text": "", "source": OTHER}]
+
+
+def fix_risk_ids(task: dict, option: str | None) -> list[int]:
+    """The risk a chosen fix option came from (empty for any other option), to tie the escape to it."""
+    match = next((o for o in fix_options(task) if o["id"] == (option or "").strip()), None)
+    source = (match or {}).get("source", "")
+    return [int(source.split(":", 1)[1])] if source.startswith("risk:") else []
 
 
 def fix_request(task: dict, option: str | None, note: str = "", extra: list[dict] | tuple = (),

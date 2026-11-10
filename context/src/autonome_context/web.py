@@ -1415,7 +1415,8 @@ async def after_merge(request: Request) -> Response:
             elif verdict == "fix":
                 lang = i18n.lang_of(await _gate_config(conn, project))
                 chosen = cards.fix_request(doc, str(form.get("option") or ""), reason, lang=lang)
-                fix = await plans.after_merge_fix(conn, indexer, doc_id, *(chosen or (reason, None)))
+                fix = await plans.after_merge_fix(conn, indexer, doc_id, *(chosen or (reason, None)),
+                                                  risk_ids=cards.fix_risk_ids(doc, str(form.get("option") or "")))
                 notice = f"#{doc_id}: fix queued as #{fix['task_id']}" + (
                     " (approve the maintenance plan once for it to play)" if fix.get("plan_status") == "draft" else "")
             else:

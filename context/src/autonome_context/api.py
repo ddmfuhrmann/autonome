@@ -252,11 +252,17 @@ async def task_transition(request: Request) -> JSONResponse:
                 return _json({"error": str(e)}, 409)
             # No diff, no review after merge and no loose ends: nothing was merged.
             ends = plans.loose_ends(body.get("run")) if body["to"] == "done" and not satisfied else []
-            after_merge = body["to"] == "done" and not satisfied and task["body"].get("after_merge")
+            merged = body["to"] == "done" and not satisfied
+            # A task that touches a `shows` risk is shown to the human after the merge; `decides` is only a count.
+            touched = [{"id": r["id"], "title": r["body"].get("title", ""),
+                        "what_can_go_wrong": r["body"].get("what_can_go_wrong", "")}
+                       for r in await risks.risks_for(conn, task["project"], paths=risks.touched_paths(body.get("run")))
+                       if r["body"].get("level") == "shows"] if merged else []
+            after_merge = merged and (touched or task["body"].get("after_merge"))
             if body.get("run") or after_merge:
                 new = {**task["body"], "runs": task["body"].get("runs", []) + ([body["run"]] if body.get("run") else [])}
                 if after_merge:
-                    new["after_merge_review"] = {"status": "pending"}  # merged; the human hears it when they like
+                    new["after_merge_review"] = {"status": "pending", **({"risks": touched} if touched else {})}  # merged; the human hears it when they like
                 # What the reviewer let through waits for the human too, instead of vanishing.
                 await store.add_version(conn, None, doc_id, plans.with_loose_ends(new, ends))
             if body["to"] == "abandoned" and await store.finish_plan_if_complete(conn, task["body"]["plan_id"]):
