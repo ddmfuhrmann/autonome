@@ -25,8 +25,8 @@ from starlette.templating import Jinja2Templates
 
 from . import cards, evaluation, i18n, insights, plans, risks, rules, services, settings_form, settings_proposal, store
 from .chunking import DEFAULT_STRATEGY, STRATEGIES
-from .gates import (DEFAULT_MODELS, Budget, Check, Gate, GateConfig, HoldBeforeMerge,
-                    Merge, Retries, Review, ReviewAfterMerge, RoleModel, Schedule, SmokeTest, TaskSize, Triage)
+from .gates import (DEFAULT_MODELS, Budget, Check, Gate, GateConfig,
+                    Merge, Retries, Review, RoleModel, Schedule, SmokeTest, TaskSize, Triage)
 
 log = logging.getLogger(__name__)
 _HERE = Path(__file__).parent
@@ -831,7 +831,7 @@ def _field_info(lang: str = i18n.DEFAULT) -> dict[str, tuple[str, str]]:
     """(label, one line) of each config field by path: the catalog's `field.<path>` first, else the schema's own description."""
     info: dict[str, tuple[str, str]] = {}
     for prefix, model in (("", GateConfig), ("gates", Gate), ("retries", Retries), ("budget", Budget),
-                          ("task_size", TaskSize), ("merge", Merge), ("hold_before_merge", HoldBeforeMerge), ("review_after_merge", ReviewAfterMerge),
+                          ("task_size", TaskSize), ("merge", Merge),
                           ("schedules", Schedule), ("review", Review), ("smoke_test", SmokeTest),
                           ("smoke_test.checks", Check), ("triage", Triage), ("models", RoleModel)):
         for name, f in model.model_fields.items():
@@ -852,7 +852,7 @@ def _doc_lang(doc: dict | None) -> str:
         return i18n.lang_of(GateConfig.from_yaml(doc["body"]["yaml"])) if doc else i18n.DEFAULT
     except Exception:
         return i18n.DEFAULT
-SETTINGS_SECTIONS = ["Gates", "Execution", "Human checkpoints", "Review", "Triage", "Smoke test", "Schedules",
+SETTINGS_SECTIONS = ["Gates", "Execution", "Review", "Triage", "Smoke test", "Schedules",
                      "Agents", "Other"]
 
 
@@ -864,10 +864,9 @@ _ROW_IDENTITY = ("name", "run", "task", "when")  # a row with none of these fill
 
 _SECTION_OF = {"gates": "Gates", "permissions": "Execution", "retries": "Execution", "budget": "Execution",
                "task_size": "Execution", "merge": "Execution", "allowed_commands": "Execution", "interactive": "Execution",
-               "hold_before_merge": "Human checkpoints", "review_after_merge": "Human checkpoints",
                "review": "Review", "triage": "Triage", "smoke_test": "Smoke test", "schedules": "Schedules",
                "models": "Agents"}
-_LIST_FIELDS = ("allowed_commands", "hold_before_merge-features", "review_after_merge-features")
+_LIST_FIELDS = ("allowed_commands",)
 _ACTION_FIELDS = ("action", "yaml", "reset", "move", "remove")
 
 
@@ -1149,9 +1148,7 @@ async def settings_page(request: Request) -> Response:
                 "roles": [(r, i18n.t(f"role.{r}", lang) if i18n.has(f"role.{r}") else "") for r in DEFAULT_MODELS],
                 "gates": _form_rows(form, "gates", _GATE_ROW),
                 "schedules": _form_rows(form, "schedules", _SCHEDULE_ROW),
-                "checks": _form_rows(form, "smoke_test-checks", _CHECK_ROW),
-                "chips": {k: settings_form._items(form, f"{k}-features") for k in
-                          ("hold_before_merge", "review_after_merge")}}
+                "checks": _form_rows(form, "smoke_test-checks", _CHECK_ROW)}
     return await render(request, "settings.html", **ctx)
 
 

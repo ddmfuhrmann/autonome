@@ -18,7 +18,6 @@ flowchart TB
   doctor --> run["run"]
   cfg -- "gates, retries, budget" --> hook["gate hook and judge"]
   cfg -- "review, models" --> agents["implementer, reviewer, preflight,<br/>tester, retro, handoff writers"]
-  cfg -- "hold_before_merge / review_after_merge" --> human["your review: before or after merge"]
   cfg -- "smoke_test" --> sc["feature tried in a running environment"]
   run --> hook & agents
 ```
@@ -114,10 +113,10 @@ review: {enabled: true, max_rounds: 2}   # an independent agent reviews each dif
                                          # Later rounds check the earlier findings and raise only new
                                          # high ones
 
-# Human review of critical features. Feature slugs, glob patterns.
-hold_before_merge: {features: []}    # stop BEFORE merge and wait for the human (blocks what depends on it)
-review_after_merge: {features: []}   # merge, then the human reviews forward when they like (never blocks);
-                                     # "Needs a fix…" queues a fix task with the reason
+# `hold_before_merge` and `review_after_merge` are gone: saving a config with either is refused
+# ("removido: use Riscos"). What matters to the human is described as risks (the Risks page); no risk
+# stops a merge. A config saved before this change loses both keys when the context starts, and each
+# feature of `review_after_merge` becomes a proposed risk at the "decide and show" level.
 
 retro_after_wave: true     # when a wave finishes, propose conventions from its evidence
 

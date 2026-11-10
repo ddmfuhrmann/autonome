@@ -51,7 +51,6 @@ def test_gate_order_follows_index_not_key_order():
     {"allowed_commands": ["./mvnw", "make"]},
     {"interactive": True},
     {"permissions": "auto"},
-    {"hold_before_merge": {"features": ["ui"]}, "review_after_merge": {"features": ["memory", "ui"]}},
     {"task_size": {"max_lines": 150}},
     {"merge": {"mode": "pr"}},
     {"merge": {"mode": "pr", "pr": "auto"}},
@@ -169,8 +168,6 @@ def test_extra_checks_each():
         "gates": [{"name": "a", "run": ""}, {"name": "a", "run": "x"}, {"name": "b\x00", "run": "x"},
                   {"name": "", "run": "x"}],
         "schedules": [{"name": "s", "kind": "command"}, {"name": "d", "kind": "doc-drift"}],
-        "hold_before_merge": {"features": ["ui", "nope"]},
-        "review_after_merge": {"features": ["ghost"]},
         "budget": {"task_tokens": 0},
     })
     errors = extra_checks(cfg, CATALOG)
@@ -179,8 +176,6 @@ def test_extra_checks_each():
     assert "control character" in errors["gates-2-name"]
     assert "gates-3-name" in errors
     assert "schedules-0-run" in errors and "schedules-1-run" not in errors
-    assert "nope" in errors["hold_before_merge-features"] and "ui" not in errors["hold_before_merge-features"]
-    assert "ghost" in errors["review_after_merge-features"]
     assert "budget-task_tokens" in errors
     assert extra_checks(GateConfig(), CATALOG) == {}
 
@@ -189,8 +184,6 @@ def test_form_to_config_reports_extra_checks_at_form_index():
     form = {"gates-0-name": "", "gates-0-run": "", "gates-2-name": "a", "gates-2-run": ""}
     _, errors = form_to_config(form, CATALOG)
     assert "gates-2-run" in errors  # the form's index, not the config's
-    _, errors = form_to_config({"hold_before_merge-features": ["zzz"]}, CATALOG)
-    assert "hold_before_merge-features" in errors
 
 
 def test_field_changes_gates():

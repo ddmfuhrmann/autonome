@@ -148,7 +148,6 @@
         {% for g in (cfg.gates if cfg else []) %}<li><span class="tag tag--gate">{{ g.name }}</span><span class="cmd">{{ g.run }}</span></li>{% endfor %}
         {% for g in b.gates or [] if not cfg or g.name not in cfg.gates|map(attribute='name')|list %}<li><span class="tag tag--gate">{{ g.name }}</span><span class="tag tag--feature">{{ t('plan.proposed_by_plan') }}</span><span class="cmd">{{ g.run }}</span></li>{% endfor %}
       </ul>
-      {% if cfg and cfg.hold_before_merge.features %}<p class="muted" style="font-size: 12px">{{ t('plan.hold_features') }} {% for f in cfg.hold_before_merge.features %}<span class="mono">{{ f }}</span>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
     </div>
   </div>
   {% if b.conventions %}

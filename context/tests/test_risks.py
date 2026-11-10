@@ -1,3 +1,4 @@
+import dataclasses
 import asyncio
 import json
 
@@ -128,3 +129,161 @@ def test_risks_get_returns_only_the_active_risks_of_the_project(call, run_db, pr
     got = call("risks_get", project=project)
 
     assert [(r["id"], r["title"]) for r in got] == [(mine, "mine")]
+
+
+def test_migrate_legacy_proposes_one_risk_per_feature_once_and_drops_the_keys(run_db, project, indexer, monkeypatch):
+    from conftest import add_feature
+
+    async def only_this(conn):
+        return [project]
+
+    monkeypatch.setattr(store, "list_projects", only_this)
+    legacy = ("gates:\n  - {name: test, run: 'true'}\nhold_before_merge: {features: [billing]}\n"
+              "review_after_merge: {features: [wallet*, ghost]}\n")
+
+    async def go(conn):
+        await add_feature(conn, project, "wallet", "money in and out of an account")
+        await add_feature(conn, project, "wallet-ui", "the wallet screens")
+        await add_feature(conn, project, "links", "short links")
+        await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": legacy})
+        await conn.commit()
+        first = await risks.migrate_legacy(conn)
+        second = await risks.migrate_legacy(conn)
+        docs = await store.list_documents(conn, project, type="risk", limit=None)
+        cfg = await store.latest_of_type(conn, project, "gate_config")
+        return first, second, docs, cfg
+
+    first, second, docs, cfg = run_db(go)
+    assert (first, second) == (2, 0)
+    assert sorted(d["body"]["title"] for d in docs) == ["wallet", "wallet-ui"]
+    wallet = next(d for d in docs if d["body"]["title"] == "wallet")
+    assert wallet["status"] == "proposed" and wallet["body"]["level"] == "shows"
+    assert wallet["body"]["where"] == "money in and out of an account" and wallet["body"]["features"] == ["wallet"]
+    assert wallet["body"]["what_can_go_wrong"] == "A definir pelo humano"
+    assert "hold_before_merge" not in cfg["body"]["yaml"] and "review_after_merge" not in cfg["body"]["yaml"]
+    assert "name: test" in cfg["body"]["yaml"] and cfg["version"] == 2
+
+
+def test_migrate_legacy_logs_what_it_drops_and_still_clears_the_keys_when_no_pattern_matches(
+        run_db, project, indexer, monkeypatch, caplog):
+    import logging
+
+    from conftest import add_feature
+
+    async def only_this(conn):
+        return [project]
+
+    monkeypatch.setattr(store, "list_projects", only_this)
+    legacy = ("gates:\n  - {name: test, run: 'true'}\nhold_before_merge: {features: [billing]}\n"
+              "review_after_merge: {features: [ghost*, phantom]}\n")
+
+    async def go(conn):
+        await add_feature(conn, project, "links", "short links")
+        await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": legacy})
+        await conn.commit()
+        n = await risks.migrate_legacy(conn)
+        docs = await store.list_documents(conn, project, type="risk", limit=None)
+        cfg = await store.latest_of_type(conn, project, "gate_config")
+        return n, docs, cfg
+
+    with caplog.at_level(logging.WARNING, logger=risks.log.name):
+        n, docs, cfg = run_db(go)
+
+    assert n == 0 and docs == []
+    assert "hold_before_merge" not in cfg["body"]["yaml"] and "review_after_merge" not in cfg["body"]["yaml"]
+    assert "name: test" in cfg["body"]["yaml"] and cfg["version"] == 2
+    text = caplog.text
+    assert "ghost*" in text and "phantom" in text and "billing" in text
+
+
+def test_migrate_legacy_with_only_hold_before_merge_saves_a_clean_config_and_logs_the_hold(
+        run_db, project, indexer, monkeypatch, caplog):
+    import logging
+
+    from conftest import add_feature
+
+    async def only_this(conn):
+        return [project]
+
+    monkeypatch.setattr(store, "list_projects", only_this)
+    legacy = "gates:\n  - {name: test, run: 'true'}\nhold_before_merge: {features: [links]}\n"
+
+    async def go(conn):
+        await add_feature(conn, project, "links", "short links")
+        await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": legacy})
+        await conn.commit()
+        n = await risks.migrate_legacy(conn)
+        docs = await store.list_documents(conn, project, type="risk", limit=None)
+        cfg = await store.latest_of_type(conn, project, "gate_config")
+        return n, docs, cfg
+
+    with caplog.at_level(logging.WARNING, logger=risks.log.name):
+        n, docs, cfg = run_db(go)
+
+    assert n == 0 and docs == []
+    assert "hold_before_merge" not in cfg["body"]["yaml"] and "name: test" in cfg["body"]["yaml"]
+    assert cfg["version"] == 2
+    assert "hold_before_merge features dropped" in caplog.text and "links" in caplog.text
+
+
+def test_migrate_legacy_logs_and_leaves_an_invalid_yaml_config_alone(run_db, project, indexer, monkeypatch, caplog):
+    import logging
+
+    async def only_this(conn):
+        return [project]
+
+    monkeypatch.setattr(store, "list_projects", only_this)
+    broken = "gates: [\nhold_before_merge: {features: [links]}\n"
+
+    async def go(conn):
+        await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": broken})
+        await conn.commit()
+        n = await risks.migrate_legacy(conn)
+        return n, await store.latest_of_type(conn, project, "gate_config")
+
+    with caplog.at_level(logging.WARNING, logger=risks.log.name):
+        n, cfg = run_db(go)
+
+    assert n == 0 and cfg["version"] == 1 and cfg["body"]["yaml"] == broken
+    assert "not valid YAML" in caplog.text
+
+
+def test_enqueue_task_and_the_api_never_read_review_flags(db_url, indexer, monkeypatch, run_db, project):
+    from starlette.testclient import TestClient
+
+    from conftest import add_feature
+
+    async def get():
+        pool = psycopg_pool.AsyncConnectionPool(db_url, open=False, min_size=1, max_size=2)
+        await pool.open()
+        return pool, indexer
+
+    legacy = "hold_before_merge: {features: [wallet]}\nreview_after_merge: {features: [wallet]}\n"
+
+    async def setup(conn):
+        await add_feature(conn, project, "wallet", "money in and out of an account")
+        await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": legacy})
+        await conn.commit()
+        return await store.enqueue_task(conn, indexer, project, title="Fix wallet", spec="red", feature="wallet",
+                                        source="schedule:a")
+
+    direct = run_db(setup)
+    monkeypatch.setattr(services, "get", get)
+    with TestClient(server.build_app(), base_url="http://127.0.0.1:8765") as c:
+        via_api = c.post(f"/api/projects/{project}/tasks",
+                         json={"title": "Fix wallet again", "spec": "red", "feature": "wallet", "source": "schedule:b"}).json()
+
+    assert not hasattr(store, "review_flags")
+    for queued in (direct, via_api):
+        task = run_db(lambda conn, i=queued["task_id"]: store.get_document(conn, i))
+        assert task["body"]["after_merge"] is False and "hold_before_merge" not in task["body"]
+
+
+def test_start_migration_failure_is_logged_and_does_not_stop_the_context(db_url, monkeypatch, caplog):
+    async def boom(conn):
+        raise RuntimeError("legacy exploded")
+
+    monkeypatch.setattr(services, "settings", dataclasses.replace(services.settings, database_url=db_url))
+    monkeypatch.setattr(risks, "migrate_legacy", boom)
+    asyncio.run(server._migrate_legacy())
+    assert "migrate_legacy failed" in caplog.text

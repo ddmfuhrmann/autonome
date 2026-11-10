@@ -19,9 +19,8 @@ The human doesn't need to be in every loop.
 - **The gates decide.** Linters, tests and static analysis decide pass or fail. An
   agent's opinion never does. A failure gets a *retry* with the error in hand, and a repeated
   failure stops instead of looping.
-- **Review goes forward.** Critical areas merge like the rest and come back to you as a *review
-  after merge*: you review when you like, and anything off becomes a new task, never a block. (A
-  *hold before merge*, which stops before merge, is there for projects that want it.)
+- **Review goes forward.** Critical areas merge like the rest; the human describes them as *risks*
+  (where, what can go wrong) and nothing stops a merge. There is no *hold before merge* any more.
 - **Every piece leaves notes.** A handoff written by a *different* agent records plan vs.
   implementation vs. gates, deviations, decisions and friction.
 - **You align by rules, not items.** Plans, conventions and gates are what you edit; choices a task
@@ -57,7 +56,7 @@ The human doesn't need to be in every loop.
 |---|---|
 | [plugin/README.md](plugin/README.md) | understand the cycle step by step: plan, approve, run (preflight, review, smoke test, review after merge), retro, schedules, and what the gate hook does |
 | [docs/quickstart.md](docs/quickstart.md) | go from zero to a first run: start the context, install the plugin, `/autonome:init`, plan, run, watch |
-| [docs/configuration.md](docs/configuration.md) | set a project up and adjust it: what activates it, every key of the gate config (gates, review, models, triage, hold_before_merge, review_after_merge, smoke_test, schedules), the commands and environment variables, backup and restore |
+| [docs/configuration.md](docs/configuration.md) | set a project up and adjust it: what activates it, every key of the gate config (gates, review, models, triage, smoke_test, schedules), the commands and environment variables, backup and restore |
 | [docs/conventions.md](docs/conventions.md) | write the rules agents follow and the reviewer enforces: where they come from, who reads them, convention vs. gate vs. decision, how to write good ones |
 | [docs/risks.md](docs/risks.md) | describe what can go wrong in your product: what a risk is, its two levels, what counts as an escape, how the retro uses them and where to see them |
 | [docs/operations.md](docs/operations.md) | know what to do when something stops: doctor failures, blocked tasks and their reasons, held plans, the review queue, why a run stopped, and cleaning up worktrees and branches |

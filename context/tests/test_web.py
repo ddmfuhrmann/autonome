@@ -10,7 +10,7 @@ from autonome_context import plans, rules, services, store, web
 from autonome_context.plans import PlanBody, TaskSpec
 from autonome_context.server import build_app
 
-from conftest import add_feature
+from conftest import add_feature, flag_after_merge
 
 FETCH = {"X-Requested-With": "fetch"}
 
@@ -34,6 +34,7 @@ def blocked_task(run_db, project, indexer):
         plan_id = await plans.draft(conn, indexer, project, "links", [], PlanBody(
             title="Links", goal="g", tasks=[TaskSpec(title="t", spec="s")]))
         [task] = await plans.approve(conn, indexer, plan_id)
+        await flag_after_merge(conn, indexer, [task])
         await rules.transition(conn, task, "running", "runner")
         await rules.transition(conn, task, "blocked", "runner")
         await conn.commit()
@@ -322,11 +323,10 @@ def test_a_choice_within_the_plan_is_in_effect_and_a_rejected_deviation_queues_i
 def test_after_merge_review_merges_then_waits_to_be_reviewed_and_a_fix_is_a_new_task(client, project, run_db, indexer):
     async def go(conn):
         await add_feature(conn, project, "wallet")
-        async with conn.transaction():
-            await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": "review_after_merge: {features: [wallet*]}\n"})
         plan_id = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
             title="Wallet", goal="g", tasks=[TaskSpec(title="Debit", spec="debit"), TaskSpec(title="Credit", spec="credit")]))
         first, second = await plans.approve(conn, indexer, plan_id)
+        await flag_after_merge(conn, indexer, [first, second])
         await conn.commit()
         return first, second
     first, second = run_db(go)
@@ -354,7 +354,7 @@ def test_after_merge_review_merges_then_waits_to_be_reviewed_and_a_fix_is_a_new_
     tasks = run_db(after)
     assert tasks["Debit"]["body"]["after_merge_review"]["status"] == "reviewed"
     fix = tasks["Fix: Credit"]
-    assert "credit must reject negative amounts" in fix["body"]["spec"] and fix["body"]["after_merge"] is True
+    assert "credit must reject negative amounts" in fix["body"]["spec"] and fix["body"]["after_merge"] is False
     assert tasks["Credit"]["body"]["after_merge_review"] == {**tasks["Credit"]["body"]["after_merge_review"], "status": "fix", "fix_task_id": fix["id"]}
     assert "Needs a fix" in client.get(f"/ui/p/{project}/documents/{second}").text
 
@@ -364,11 +364,10 @@ def test_an_after_merge_item_says_why_it_came_and_what_to_check(client, project,
 
     async def go(conn):
         await add_feature(conn, project, "wallet")
-        async with conn.transaction():
-            await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": "review_after_merge: {features: [wallet*]}\n"})
         plan_id = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
             title="Wallet", goal="g", tasks=[TaskSpec(title="Debit", spec="debit the wallet")]))
         [task] = await plans.approve(conn, indexer, plan_id)
+        await flag_after_merge(conn, indexer, [task])
         await store.record_gate_runs(conn, project, "old", [{"gate": "lint", "passed": False, "duration_ms": 1}], task_id=task)
         await store.record_gate_runs(conn, project, "last", [{"gate": "lint", "passed": True, "duration_ms": 1},
                                                              {"gate": "test", "passed": True, "duration_ms": 2}], task_id=task)
@@ -381,13 +380,13 @@ def test_an_after_merge_item_says_why_it_came_and_what_to_check(client, project,
 
     [item] = [i for i in run_db(lambda c: server.approvals_list(project)) if i["kind"] == "after_merge"]
     detail = item["detail"]
-    assert detail.startswith("Review after merge: feature wallet is in review_after_merge.")
+    assert detail.startswith("Review after merge: feature wallet is flagged for review after merge (see Risks).")
     assert "git show a3f9c1e0d4" in detail
     assert "Gates of the last run: lint passed, test passed" in detail
     assert detail.index("Gates of the last run") < detail.index("Spec: debit the wallet")
 
     page = client.get(f"/ui/p/{project}/approvals?kind=after_merge").text
-    assert "feature wallet is in review_after_merge" in page and "git show a3f9c1e0d4" in page
+    assert "feature wallet is flagged for review after merge" in page and "git show a3f9c1e0d4" in page
     assert "debit the wallet" in page and "Details for the agent" not in page
 
 
@@ -398,6 +397,7 @@ def test_a_running_task_shows_what_its_session_is_doing(client, project, run_db,
         await add_feature(conn, project, "links")
         plan_id = await plans.draft(conn, indexer, project, "links", [], PlanBody(title="L", goal="g", tasks=[TaskSpec(title="Routes", spec="s")]))
         [task] = await plans.approve(conn, indexer, plan_id)
+        await flag_after_merge(conn, indexer, [task])
         await rules.transition(conn, task, "running", "runner")
         await conn.commit()
         return task
@@ -425,6 +425,7 @@ def _task_in(run_db, indexer, project, *path):
         await add_feature(conn, project, "live")
         plan_id = await plans.draft(conn, indexer, project, "live", [], PlanBody(title="L", goal="g", tasks=[TaskSpec(title="Routes", spec="s")]))
         [task] = await plans.approve(conn, indexer, plan_id)
+        await flag_after_merge(conn, indexer, [task])
         for to in path:
             await rules.transition(conn, task, to, "runner")
         await conn.commit()
@@ -612,6 +613,7 @@ def test_insights_count_review_rounds_as_retries_and_show_the_debt(client, proje
         plan_id = await plans.draft(conn, indexer, project, "links", [], PlanBody(
             title="Links", goal="g", tasks=[TaskSpec(title="Probe", spec="s")]))
         [task] = await plans.approve(conn, indexer, plan_id)
+        await flag_after_merge(conn, indexer, [task])
         async with conn.transaction():
             await store.create_document(conn, indexer, project=project, type="convention",
                                         body={"title": "Huge", "rule": "x " * 2500}, status="active")
@@ -783,12 +785,11 @@ def test_export_of_a_feature_without_doc_is_404(client, project, run_db):
 def test_the_review_after_merge_shows_its_card_and_a_fix_option_becomes_acceptance(client, project, run_db, indexer):
     async def go(conn):
         await add_feature(conn, project, "wallet")
-        async with conn.transaction():
-            await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": "review_after_merge: {features: [wallet*]}\n"})
         plan_id = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
             title="Wallet", goal="g", tasks=[TaskSpec(title="Debit", spec="debit the wallet",
                                                       acceptance=["balance drops", "overdraft is refused"])]))
         [task] = await plans.approve(conn, indexer, plan_id)
+        await flag_after_merge(conn, indexer, [task])
         await conn.commit()
         return task
     task = run_db(go)
@@ -816,11 +817,10 @@ def test_the_review_after_merge_shows_its_card_and_a_fix_option_becomes_acceptan
 def test_a_note_written_with_a_listed_fix_option_is_kept_in_the_fix_spec(client, project, run_db, indexer):
     async def go(conn):
         await add_feature(conn, project, "wallet")
-        async with conn.transaction():
-            await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": "review_after_merge: {features: [wallet*]}\n"})
         plan_id = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
             title="Wallet", goal="g", tasks=[TaskSpec(title="Debit", spec="debit", acceptance=["balance drops"])]))
         [task] = await plans.approve(conn, indexer, plan_id)
+        await flag_after_merge(conn, indexer, [task])
         await conn.commit()
         return task
     task = run_db(go)
@@ -907,11 +907,10 @@ def test_the_plan_page_shows_the_sentence_and_folds_the_agent_detail(client, pro
 def test_approvals_show_the_sentence_and_fold_the_agent_detail_after_merge(client, project, run_db, indexer):
     async def go(conn):
         await add_feature(conn, project, "wallet")
-        async with conn.transaction():
-            await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": "review_after_merge: {features: [wallet*]}\n"})
         plan_id = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
             title="Wallet", goal="g", tasks=[TaskSpec(title="Debit", spec=SPEC)]))
         [task] = await plans.approve(conn, indexer, plan_id)
+        await flag_after_merge(conn, indexer, [task])
         await conn.commit()
         return task
 

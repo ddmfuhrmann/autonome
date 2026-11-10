@@ -41,7 +41,7 @@ function makeRepo() {
 }
 
 const task = { id: 9, project: "p", status: "running", feature: "links", layers: [],
-  body: { title: "Links", spec: "s", acceptance: [], plan_id: 16, seq: 1, hold_before_merge: false, runs: [] as Run[] } };
+  body: { title: "Links", spec: "s", acceptance: [], plan_id: 16, seq: 1, runs: [] as Run[] } };
 
 /** A fake gh: records every call; `answer` can override what a call prints. */
 function fakeGh(answer: (args: string[]) => { ok: boolean; out: string } | undefined = () => undefined) {

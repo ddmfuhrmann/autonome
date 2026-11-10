@@ -49,7 +49,7 @@ runs its checks and lets the tester try the feature on the running app. Failures
 tasks in the same plan; after `max_fixes` rounds the plan is blocked on the Approvals page, where the
 user retries, accepts it as is, or abandons it. Features that depend on it wait until it is done.
 
-Each task ends merged into main, held before merge (`hold_before_merge`, critical features), or blocked
+Each task ends merged into main, or blocked
 with the reason and a handoff that explains what went wrong. Blocked tasks need a human decision, in
 the UI or here through `approval_resolve`: retry or abandon.
 

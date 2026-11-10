@@ -33,17 +33,6 @@ class Budget(_Strict):
     plan_tokens: int = 3_000_000
 
 
-class HoldBeforeMerge(_Strict):
-    features: list[str] = []
-
-
-class ReviewAfterMerge(_Strict):
-    """Features reviewed after merge: their tasks merge as usual and wait for the human's review in the
-    background ("review forward"); a fix becomes a new task, never a block."""
-
-    features: list[str] = []
-
-
 class Schedule(_Strict):
     name: str
     kind: Literal["command", "doc-drift", "main-red", "simplify"]
@@ -162,6 +151,10 @@ DEFAULT_MODELS: dict[str, RoleModel] = {
 }
 
 
+REMOVED_KEYS = {"hold_before_merge", "review_after_merge"}
+REMOVED_MESSAGE = "removido: use Riscos"
+
+
 class GateConfig(_Strict):
     """Gates run cheapest first; the first blocking failure stops the rest."""
 
@@ -173,8 +166,6 @@ class GateConfig(_Strict):
     budget: Budget = Budget()
     task_size: TaskSize = TaskSize()
     merge: Merge = Merge()
-    hold_before_merge: HoldBeforeMerge = HoldBeforeMerge()
-    review_after_merge: ReviewAfterMerge = ReviewAfterMerge()
     schedules: list[Schedule] = []
     review: Review = Review()
     retro_after_wave: bool = Field(default=True, description="propose conventions from each finished wave's evidence")
@@ -197,6 +188,13 @@ class GateConfig(_Strict):
         if unknown := sorted(set(v or {}) - set(DEFAULT_MODELS)):
             raise ValueError(f"unknown model roles: {', '.join(unknown)}")
         return {**{k: r.model_dump() for k, r in DEFAULT_MODELS.items()}, **(v or {})}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _removed_keys(cls, data):
+        if isinstance(data, dict) and (gone := sorted(set(data) & REMOVED_KEYS)):
+            raise ValueError(f"{', '.join(gone)}: {REMOVED_MESSAGE}")
+        return data
 
     @classmethod
     def from_yaml(cls, text: str) -> "GateConfig":

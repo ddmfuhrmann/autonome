@@ -45,8 +45,6 @@ def config_to_form(cfg: GateConfig) -> dict[str, str]:
     form["allowed_commands"] = _lines(cfg.allowed_commands)
     form["interactive"] = _on(cfg.interactive)
     form["permissions"] = cfg.permissions
-    form["hold_before_merge-features"] = _lines(cfg.hold_before_merge.features)
-    form["review_after_merge-features"] = _lines(cfg.review_after_merge.features)
     form |= {"review-enabled": _on(cfg.review.enabled), "review-max_rounds": str(cfg.review.max_rounds)}
     t = cfg.triage
     form |= {"triage-model": t.model if t else "off", "triage-fallback": t.fallback if t else "haiku",
@@ -161,8 +159,6 @@ def _build(form: Mapping[str, str | list[str]], errors: dict[str, str]) -> tuple
     data["interactive"] = _checked(form, "interactive")
     if perm := _scalar(form, "permissions"):
         data["permissions"] = perm
-    data["hold_before_merge"] = {"features": _items(form, "hold_before_merge-features")}
-    data["review_after_merge"] = {"features": _items(form, "review_after_merge-features")}
     data["review"] = {"enabled": _checked(form, "review-enabled"),
                       **_int_fields(form, "review", ("max_rounds",), errors)}
 
@@ -283,10 +279,6 @@ def extra_checks(cfg: GateConfig, catalog: set[str], lang: str = i18n.DEFAULT) -
     for i, s in enumerate(cfg.schedules):
         if s.kind == "command" and not (s.run or "").strip():
             errors[f"schedules-{i}-run"] = i18n.t("settings.required_schedule_run", lang)
-    for section, features in (("hold_before_merge", cfg.hold_before_merge.features),
-                              ("review_after_merge", cfg.review_after_merge.features)):
-        if unknown := [f for f in features if f not in catalog]:
-            errors[f"{section}-features"] = i18n.t("settings.unknown_features", lang, features=", ".join(unknown))
     for f in _BUDGET_FIELDS:
         if getattr(cfg.budget, f) <= 0:
             errors[f"budget-{f}"] = i18n.t("settings.budget_positive", lang)

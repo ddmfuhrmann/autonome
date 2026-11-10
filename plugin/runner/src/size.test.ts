@@ -60,7 +60,7 @@ test("isCodeFile leaves out each NOT_CODE pattern and keeps look-alikes", () => 
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 const task = { id: 9, project: "p", status: "running", feature: "links", layers: [],
-  body: { title: "Links", spec: "adds logo.bin", acceptance: [], plan_id: 16, seq: 1, hold_before_merge: false, runs: [] } };
+  body: { title: "Links", spec: "adds logo.bin", acceptance: [], plan_id: 16, seq: 1, runs: [] } };
 
 async function play(repo: string, config: Record<string, unknown>, measure?: typeof codeLines, events?: unknown) {
   const transitions: { to: string; run?: Run }[] = [];

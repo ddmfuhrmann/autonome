@@ -233,7 +233,6 @@ async def _queue_tasks(
     after_plans: list[int], wave_id: int | None,
 ) -> list[int]:
     gate_doc = await store.latest_of_type(conn, plan["project"], "gate_config")
-    hold_before_merge, after_merge = await store.review_flags(conn, plan["project"], plan["feature"])
     gates = [g.model_dump(mode="json") for g in body.gates]
     await apply_gates(conn, indexer, plan["project"], [g for g in gates if not g["with_task"]],
                       {"plan_id": plan["id"], "task_id": None})
@@ -242,7 +241,7 @@ async def _queue_tasks(
     for seq, t in enumerate(body.tasks, start=1):
         task = {"title": t.title, "spec": t.spec, "acceptance": t.acceptance, "plan_id": plan["id"],
                 "seq": seq, "depends_on": [task_ids[i - 1] for i in t.depends_on if 0 < i < seq],
-                "hold_before_merge": hold_before_merge, "after_merge": after_merge}
+                "after_merge": False}
         if after_plans:
             task["after_plans"] = after_plans
         if wave_id:
@@ -469,8 +468,7 @@ async def record_smoke_test(conn: AsyncConnection, indexer: store.Indexer, plan_
                 conn, indexer, project=plan["project"], type="task", status="pending", feature=plan["feature"],
                 layers=last["layers"],
                 body={"title": fix.title, "spec": fix.spec, "acceptance": fix.acceptance, "plan_id": plan_id,
-                      "seq": last["body"]["seq"] + i, "depends_on": [], "hold_before_merge": last["body"].get("hold_before_merge", False),
-                      "after_merge": last["body"].get("after_merge", False),
+                      "seq": last["body"]["seq"] + i, "depends_on": [], "after_merge": last["body"].get("after_merge", False),
                       "source": "smoke_test"} | ({"wave_id": last["body"]["wave_id"]} if last["body"].get("wave_id") else {}))
             await store.link(conn, plan_id, task_id, "has_task")
     return "fixing"

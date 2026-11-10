@@ -42,6 +42,15 @@ async def add_feature(conn, project: str, slug: str, description: str | None = N
     assert r["similar_to"] is None, f"{slug!r} was refused as similar to {r['similar_to']!r}: give it a description"
 
 
+async def flag_after_merge(conn, indexer, task_ids) -> None:
+    """Marks tasks as reviewed after merge: no config key does it any more, a later task will do it from the risks."""
+    from autonome_context import store
+
+    for t in task_ids:
+        doc = await store.get_document(conn, t)
+        await store.add_version(conn, indexer, t, {**doc["body"], "after_merge": True})
+
+
 def make_handoff(project: str, **kw) -> Handoff:
     base = dict(
         project=project,

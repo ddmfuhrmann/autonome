@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 
 from pathlib import Path
 
+import psycopg
 import uvicorn
 from mcp.server.elicitation import AcceptedElicitation
 from mcp.server.mcpserver import Context, MCPServer
@@ -723,6 +724,22 @@ async def _cli(args: argparse.Namespace) -> None:
                     print(await evaluation.run(conn, args.project, STRATEGIES[name], indexer.embedder, mode, args.k))
 
 
+async def _migrate_legacy() -> None:
+    # its own connection: the shared pool belongs to the event loop of the command that uses it
+    # a failure here must not keep the context from starting: it is logged and the next start tries again
+    try:
+        async with await psycopg.AsyncConnection.connect(services.settings.database_url, autocommit=True) as conn:
+            # two starts at once wait for each other, so the second finds the keys already gone
+            await conn.execute("SELECT pg_advisory_lock(hashtext('autonome.migrate_legacy'))")
+            try:
+                if n := await risks.migrate_legacy(conn):
+                    print(f"proposed {n} risks from review_after_merge")
+            finally:
+                await conn.execute("SELECT pg_advisory_unlock(hashtext('autonome.migrate_legacy'))")
+    except Exception:
+        logging.getLogger(__name__).exception("migrate_legacy failed; the context starts anyway")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="autonome-context")
     sub = parser.add_subparsers(dest="command")
@@ -752,6 +769,7 @@ def main() -> None:
 
     for name in migrate(services.settings.database_url):
         print(f"applied migration {name}")
+    asyncio.run(_migrate_legacy())
     if args.command in (None, "serve"):
         uvicorn.run(build_app(), host=services.settings.host, port=services.settings.port)
     else:

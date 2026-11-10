@@ -21,7 +21,6 @@ gates:
   - {name: lint, run: ruff check ., fast: true}
   - {name: test, run: pytest, when: ["src/**"]}
 retries: {max: 5}
-hold_before_merge: {features: [links]}
 permissions: auto
 models: {reviewer: {model: opus, effort: high}}
 language: en
@@ -57,17 +56,17 @@ def test_the_page_shows_every_section_the_real_keys_and_what_differs_from_the_de
     saved(YAML)
     page = client.get(f"/ui/p/{project}/settings")
     assert page.status_code == 200
-    for section in ("Gates", "Execution", "Human checkpoints", "Review", "Triage", "Smoke test", "Schedules",
+    for section in ("Gates", "Execution", "Review", "Triage", "Smoke test", "Schedules",
                     "Agents", "Other"):
         assert f"<h2>{section}</h2>" in page.text
-    for key in ("gates", "permissions", "retries.max", "hold_before_merge.features", "review_after_merge.features",
+    for key in ("gates", "permissions", "retries.max",
                 "review.max_rounds", "triage", "triage.reject_at", "smoke_test", "smoke_test.checks", "schedules",
                 "models", "retro_after_wave"):
         assert f'<code class="sfield__key">{key}</code>' in page.text
     assert 'value="ruff check ."' in page.text and 'value="pytest"' in page.text
     assert 'value="5"' in page.text and 'name="models-reviewer-model" value="opus"' in page.text
     changed = page.text.count("sfield is-changed")
-    assert changed >= 3  # retries.max, permissions, hold_before_merge.features, language
+    assert changed >= 3  # retries.max, permissions, language
     assert "default 3 · " in page.text and "default allowlist" in page.text
     assert 'name="reset" value="retries-max"' in page.text
     assert 'value="links"' in page.text  # the catalog, in the datalist
@@ -178,8 +177,9 @@ def test_no_key_of_the_old_prototype_appears_in_the_rendered_page(client, projec
         text = client.get(f"/ui/p/{project}/settings{view}").text.lower()
         assert not [k for k in old if k in text]
     text = client.get(f"/ui/p/{project}/settings").text
-    for key in ("retries", "hold_before_merge", "review_after_merge", "schedules", "smoke_test", "implementer"):
+    for key in ("retries", "schedules", "smoke_test", "implementer"):
         assert key in text
+    assert "hold_before_merge" not in text and "review_after_merge" not in text
 
 
 def test_a_pending_gate_of_an_approved_plan_is_read_only_with_its_plan_and_task(client, project, saved, run_db, indexer):
@@ -359,15 +359,13 @@ def test_a_yaml_syntax_error_stays_in_the_yaml_view_with_the_line(client, projec
     assert _versions(run_db, project) == 1
 
 
-def test_a_feature_outside_the_catalog_is_an_error_on_its_field(client, project, saved, run_db):
+def test_a_removed_key_in_the_yaml_is_refused_and_nothing_is_saved(client, project, saved, run_db):
     saved(YAML)
-    page = client.post(f"/ui/p/{project}/settings", data=_fields() | {
-        "action": "validate", "hold_before_merge-features": "links, no-such-feature"})
-    assert "Feature not in the catalog: no-such-feature." in page.text
-    assert 'id="f-hold_before_merge-features-field"' in page.text and "has-error" in page.text
-    assert 'name="hold_before_merge-features" value="links, no-such-feature"' in page.text
-    assert 'class="ssec has-error" id="human-checkpoints"' in page.text
-    assert _versions(run_db, project) == 1
+    for key in ("hold_before_merge", "review_after_merge"):
+        page = client.post(f"/ui/p/{project}/settings", data={
+            "action": "save", "yaml": f"retries: {{max: 2}}\n{key}: {{features: [links]}}\n"})
+        assert "removido: use Riscos" in page.text
+        assert _versions(run_db, project) == 1
 
 
 def test_gates_posted_out_of_order_come_out_in_the_order_of_their_indexes(client, project, saved, run_db):
@@ -431,11 +429,11 @@ def test_the_yaml_view_validate_saves_nothing(client, project, saved, run_db):
 
 def test_the_yaml_view_refuses_what_the_extra_checks_refuse_and_saves_nothing(client, project, saved, run_db):
     saved(YAML)
-    text = "gates:\n  - {name: lint, run: ruff check .}\nhold_before_merge: {features: [no-such-feature]}\n"
+    text = "gates:\n  - {name: lint, run: ''}\n"
     bad = client.post(f"/ui/p/{project}/settings", data={"yaml": text}, follow_redirects=False)
     assert bad.status_code == 200
-    assert "Feature not in the catalog: no-such-feature." in bad.text
-    assert "no-such-feature" in bad.text  # the text stays in the textarea
+    assert "Required. A gate needs a command." in bad.text
+    assert "name: lint" in bad.text  # the text stays in the textarea
 
     async def go(conn):
         return (await store.latest_of_type(conn, project, "gate_config"))["version"]
@@ -551,9 +549,9 @@ def test_an_invalid_draft_posted_straight_to_save_saves_nothing(client, project,
     bad_form = client.post(url, data=_fields() | {"action": "save", "base_version": "1", "triage-model": "haiku",
                                                   "triage-reject_at": "1.4"})
     assert bad_form.status_code == 200 and "1 problem prevents saving" in bad_form.text
-    unknown = client.post(url, data={"yaml": "hold_before_merge: {features: [nope]}", "action": "save",
+    removed = client.post(url, data={"yaml": "hold_before_merge: {features: [nope]}", "action": "save",
                                      "base_version": "1"})
-    assert "Feature not in the catalog" in unknown.text
+    assert "removido: use Riscos" in removed.text
     assert _versions(run_db, project) == 1
 
 
@@ -792,11 +790,11 @@ def test_save_with_an_old_base_version_reviews_again_and_writes_nothing(client, 
 
 def test_a_proposal_that_became_invalid_returns_the_error_and_writes_nothing(client, project, saved, run_db):
     saved(YAML)
-    _propose(run_db, project, YAML + "review_after_merge: {features: [ghost]}\n", raw=True)
+    _propose(run_db, project, YAML + "gates-typo: 1\n", raw=True)
     url = f"/ui/p/{project}/settings/proposal"
     assert "The proposal is not valid" in client.get(url).text
     page = client.post(url, data={"action": "save", "base_version": "1", "note": ""})
-    assert page.status_code == 422 and "ghost" in page.text
+    assert page.status_code == 422 and "gates-typo" in page.text
     assert _versions(run_db, project) == 1 and _proposal(run_db, project) is not None
 
 
@@ -820,15 +818,6 @@ def test_an_invalid_draft_shows_its_errors_on_the_fields(client, project, saved)
                     "Required. A gate needs a command.", "Required. Give the gate a name."):
         assert message in page.text
     assert "problems prevent saving" in page.text
-
-
-def test_human_checkpoints_tell_hold_before_merge_from_review_after_merge(client, project, saved):
-    saved(YAML)
-    text = client.get(f"/ui/p/{project}/settings").text
-    section = text[text.index('id="human-checkpoints"'):text.index('id="review"')]
-    assert "Hold before merge" in section and "Stops before merge until you approve. Blocks the queue." in section
-    assert "Review after merge" in section and "Merges, then you review later. Never blocks." in section
-    assert ">Features<" not in section
 
 
 def test_a_gate_with_three_globs_gets_a_three_row_when_box(client, project, saved):

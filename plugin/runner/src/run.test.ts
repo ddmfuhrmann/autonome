@@ -490,7 +490,7 @@ function wipEnv(commitWip?: RunOptions["seams"] extends infer S ? (S extends { c
     seams: { query: ((a: unknown) => query(a)) as never, gates: (c, b) => gatesFn(c, b), commitWip, ask: askFn,
       staff: (s) => (staffFn ?? runStaff)(s) } });
   const mk = (runs: Run[] = []) => ({ id: 5, project: "p", status: "pending", feature: null, layers: [],
-    body: { title: "t", spec: "s", acceptance: [], plan_id: 1, seq: 1, hold_before_merge: false, runs } }) as unknown as Task;
+    body: { title: "t", spec: "s", acceptance: [], plan_id: 1, seq: 1, runs } }) as unknown as Task;
   const exists = (branch: string) => {
     try { git(repo, "rev-parse", "--verify", `refs/heads/${branch}`); return true; } catch { return false; }
   };
@@ -649,6 +649,19 @@ test("the handoff is written while the gates run on top of main: the time is the
   const ms = Date.now() - t0;
   assert.equal(run.outcome, "merged");
   assert.ok(ms < 1400, `took ${ms} ms; the gates and the handoff should overlap`);
+});
+
+test("no task waits for a release before the merge, even one queued with the old hold_before_merge flag", async () => {
+  const env = wipEnv();
+  env.next(env.session({ "b.txt": "b\n" }));
+  env.gates(() => passing);
+  const task = env.mk();
+  (task.body as Record<string, unknown>).hold_before_merge = true;
+  const before = mainSha(env.repo);
+  const run = (await runTask(task, env.opts()))!;
+  assert.equal(run.outcome, "merged");
+  assert.ok(!env.transitions.some((t) => t.to === "on_hold"));
+  assert.notEqual(mainSha(env.repo), before);
 });
 
 test("main only moves after the handoff and the triage", async () => {

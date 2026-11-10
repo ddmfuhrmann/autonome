@@ -34,7 +34,7 @@ function makeRepo() {
 }
 
 const taskWith = (runs: Run[] = []) => ({ id: 9, project: "p", status: "running", feature: "links", layers: [],
-  body: { title: "Links", spec: "s", acceptance: [], plan_id: 16, seq: 1, hold_before_merge: false, runs } });
+  body: { title: "Links", spec: "s", acceptance: [], plan_id: 16, seq: 1, runs } });
 const emptyClaim = { task: null, preflight: null, smoke_test: null };
 
 interface Setup {

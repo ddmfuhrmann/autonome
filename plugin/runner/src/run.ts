@@ -1207,7 +1207,7 @@ export async function runTask(task: Task, opts: RunOptions): Promise<Run | undef
   if (!failure && (await isPaused())) return pauseTask(); // before the handoff: a paused session is not finished
   const pr = prDelivery(task, cfg, opts, result.commitSubject);
   // On the way to a fast-forward the handoff is written while integrate's gates run; elsewhere it comes first.
-  const alongGates = !failure && !!result.sessionId && !task.body.hold_before_merge && !pr;
+  const alongGates = !failure && !!result.sessionId && !pr;
   const handoff = async (since?: string) => {
     if (!result.sessionId) return;
     try {
@@ -1227,15 +1227,6 @@ export async function runTask(task: Task, opts: RunOptions): Promise<Run | undef
 
   run.duration_s = Math.round((Date.now() - started) / 1000);
   measureSize(run, worktree, base, cfg.task_size?.max_lines, task.id, opts);
-  if (task.body.hold_before_merge) {
-    settleRun(run, "merged");
-    log(`  green; held before merge for your review`);
-    stage(opts, { task_id: task.id }, "held before merge");
-    Object.assign(run, { outcome: "on_hold", diff_stat: git(worktree, "diff", "--stat", `${base}..HEAD`),
-      diff: git(worktree, "diff", `${base}..HEAD`).slice(0, 60_000) });
-    await context.transition(task.id, "on_hold", run);
-    return run;
-  }
   if (task.body.after_merge) {
     // Kept for the review after merge: what went in, as it went in.
     Object.assign(run, { diff_stat: git(worktree, "diff", "--stat", `${base}..HEAD`),

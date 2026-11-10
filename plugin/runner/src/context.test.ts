@@ -43,7 +43,7 @@ test("an infrastructure error hands the task back to pending and stops the runne
   const transitions: string[] = [];
   let gateConfigCalls = 0; // the first read is the doctor's; the runner's read then fails
   const task = { id: 25, project: "p", status: "running", feature: "links", layers: [],
-    body: { title: "Links", spec: "s", acceptance: [], plan_id: 16, seq: 1, hold_before_merge: false } };
+    body: { title: "Links", spec: "s", acceptance: [], plan_id: 16, seq: 1 } };
   globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith("/health")) return json({ status: "ok" });
@@ -71,7 +71,7 @@ async function runWithFailure(runs: { outcome: string }[], afterClaim: () => Res
   let claimed = false;
   let failed = false;
   const task = { id: 31, project: "p", status: "running", feature: "links", layers: [],
-    body: { title: "Links", spec: "s", acceptance: [], plan_id: 16, seq: 1, hold_before_merge: false, runs } };
+    body: { title: "Links", spec: "s", acceptance: [], plan_id: 16, seq: 1, runs } };
   globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith("/health")) return json({ status: "ok" });
@@ -134,7 +134,7 @@ test("the loop: preflight holds the plan, Jev accepts, and the revised task is c
   git(repo, "add", ".");
   git(repo, "commit", "-qm", "init");
   const mk = (id: number) => ({ id, project: "p", status: "running", feature: "links", layers: [],
-    body: { title: `T${id}`, spec: "s", acceptance: [], plan_id: 677, seq: 1, hold_before_merge: false } });
+    body: { title: `T${id}`, spec: "s", acceptance: [], plan_id: 677, seq: 1 } });
   const plan = { id: 677, body: { title: "shortlink-v6" } };
   const claims = [{ task: mk(4), preflight: plan }, { task: mk(5), preflight: null }]; // 5 stands for the revised task
   const events: string[] = [];
@@ -190,15 +190,15 @@ test("the loop: preflight holds the plan, Jev accepts, and the revised task is c
 // new keys, and every call it makes goes to the new endpoints with the new body fields.
 test("the claim returns a running task, the new gate config keys are read, and the new endpoints are called", async () => {
   const calls: { method: string; url: string; body?: any }[] = [];
-  const config = { gates: [], retries: { max: 4, stop_on_repeat: false }, hold_before_merge: { features: ["billing"] },
-    review_after_merge: { features: ["links"] }, retro_after_wave: false, smoke_test: null,
+  const config = { gates: [], retries: { max: 4, stop_on_repeat: false },
+    retro_after_wave: false, smoke_test: null,
     models: { implementer: { model: "opus", effort: "high" } } };
   globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     calls.push({ method: init?.method ?? "GET", url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     if (url.endsWith("/tasks/claim")) {
       return json({ task: { id: 9, project: "p", status: "running", feature: "links", layers: [],
-        body: { title: "t", spec: "s", acceptance: [], plan_id: 1, seq: 1, hold_before_merge: false, after_merge: true } },
+        body: { title: "t", spec: "s", acceptance: [], plan_id: 1, seq: 1, after_merge: true } },
         preflight: null, smoke_test: null });
     }
     if (url.endsWith("/gate-config")) return json({ version: 1, config });
@@ -211,8 +211,6 @@ test("the claim returns a running task, the new gate config keys are read, and t
   assert.equal(claimed.smoke_test, null);
   const gc = (await context.gateConfig("p")).config;
   assert.equal(gc.retries.max, 4);
-  assert.deepEqual(gc.hold_before_merge?.features, ["billing"]);
-  assert.deepEqual(gc.review_after_merge?.features, ["links"]);
   assert.equal(gc.retro_after_wave, false);
   assert.deepEqual(roleModel(gc, "implementer"), { model: "opus", effort: "high" });
 

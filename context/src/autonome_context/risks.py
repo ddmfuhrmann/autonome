@@ -3,15 +3,19 @@ the human adopts (proposed -> active), like a convention. Active risks are match
 paths (globs) and features they name."""
 
 import hashlib
+import logging
 import re
 from fnmatch import fnmatchcase
 from typing import Literal
 
+import yaml
 from psycopg import AsyncConnection
 
 from . import store
-from .gates import GateConfig
+from .gates import REMOVED_KEYS, GateConfig
 from .rules import Forbidden
+
+log = logging.getLogger(__name__)
 
 LEVELS = ("decides", "shows")
 MAX_TEXT = 500
@@ -56,6 +60,51 @@ async def propose(conn: AsyncConnection, indexer, project: str, *, title: str, w
     body = await validate(conn, project, title=title, where=where, what_can_go_wrong=what_can_go_wrong,
                           features=features, paths=paths, level=level)
     return await store.create_document(conn, indexer, project=project, type="risk", status="proposed", body=body)
+
+
+async def migrate_legacy(conn: AsyncConnection) -> int:
+    """The config keys `hold_before_merge` and `review_after_merge` no longer exist: for each project whose latest
+    config still has them, every catalog feature named by `review_after_merge.features` (a slug or a glob) becomes a
+    proposed risk at the `shows` level, and a new config version is saved without the keys. Safe to run again:
+    once the keys are gone there is nothing to do. Returns how many risks it proposed."""
+    proposed = 0
+    for project in await store.list_projects(conn):
+        doc = await store.latest_of_type(conn, project, "gate_config")
+        if not doc:
+            continue
+        try:
+            cfg = yaml.safe_load(doc["body"]["yaml"]) or {}
+        except yaml.YAMLError as e:
+            log.warning("migrate_legacy: project %s: gate config is not valid YAML, left as it is: %s", project, e)
+            continue
+        if not isinstance(cfg, dict) or not (REMOVED_KEYS & set(cfg)):
+            continue
+        patterns = (cfg.get("review_after_merge") or {}).get("features") or []
+        async with conn.transaction():
+            catalog = await store.catalog(conn, project)
+            have = {d["body"].get("title") for d in await store.list_documents(conn, project, type="risk", limit=None)}
+            for f in catalog:
+                if f["slug"] in have or not any(fnmatchcase(f["slug"], str(p)) for p in patterns):
+                    continue
+                await store.create_document(
+                    conn, None, project=project, type="risk", status="proposed",
+                    body={"title": f["slug"], "where": (f["description"] or f["slug"]).strip()[:MAX_TEXT],
+                          "what_can_go_wrong": "A definir pelo humano", "features": [f["slug"]], "paths": [],
+                          "level": "shows", "protection": ""})
+                proposed += 1
+            slugs = [f["slug"] for f in catalog]
+            unmatched = [str(p) for p in patterns if not any(fnmatchcase(s, str(p)) for s in slugs)]
+            hold = (cfg.get("hold_before_merge") or {}).get("features") or []
+            if unmatched:
+                log.warning("migrate_legacy: project %s: review_after_merge patterns matching no catalog feature, "
+                            "no risk proposed: %s", project, ", ".join(unmatched))
+            if hold:
+                log.warning("migrate_legacy: project %s: hold_before_merge features dropped, no risk proposed "
+                            "(nothing waits before the merge any more): %s", project, ", ".join(map(str, hold)))
+            rest = {k: v for k, v in cfg.items() if k not in REMOVED_KEYS}
+            text = yaml.safe_dump(rest, sort_keys=False, allow_unicode=True)
+            await store.save_singleton(conn, None, project, "gate_config", {**doc["body"], "yaml": text})
+    return proposed
 
 
 ESCAPE_SOURCES = ("after_merge_fix", "decision_reversed", "red_main", "smoke_test", "reported")

@@ -232,16 +232,16 @@ def test_the_follow_up_pages_render_in_one_language_only(client, project, run_db
 def test_the_after_merge_item_of_a_pt_br_project_has_portuguese_buttons(client, project, run_db, indexer):
     from autonome_context import plans
     from autonome_context.plans import PlanBody, TaskSpec
-    from conftest import add_feature
+    from conftest import add_feature, flag_after_merge
 
     async def go(conn):
         await add_feature(conn, project, "wallet")
         async with conn.transaction():
-            await store.save_singleton(conn, indexer, project, "gate_config", {
-                "yaml": "language: pt-BR\nreview_after_merge: {features: [wallet*]}\n"})
+            await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": "language: pt-BR\n"})
         plan_id = await plans.draft(conn, indexer, project, "wallet", ["domain"], PlanBody(
             title="Wallet", goal="g", tasks=[TaskSpec(title="Debit", spec="debit the wallet")]))
         [task] = await plans.approve(conn, indexer, plan_id)
+        await flag_after_merge(conn, indexer, [task])
         await conn.commit()
         return task
     task = run_db(go)
@@ -265,7 +265,7 @@ def test_the_approvals_of_a_pt_br_project_have_no_english_labels(client, project
 
 
 CONFIG_PAGES = {  # path under the project -> (en text, pt-BR text) that only the page's own language shows
-    "settings": ("Human checkpoints", "Pontos de decisão humana"),
+    "settings": ("<h2>Execution</h2>", "<h2>Execução</h2>"),
     "settings?view=yaml": ("Validated against the schema", "Validada contra o schema"),
     "settings/versions": ("Every save is a new version", "Cada salvamento é uma nova versão"),
     "settings/versions/1": ("Restore as draft", "Restaurar como rascunho"),

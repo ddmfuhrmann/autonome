@@ -7,8 +7,6 @@ FULL = """\
 gates:
   - {name: test, run: 'true', fast: true}
 retries: {max: 5, stop_on_repeat: false}
-hold_before_merge: {features: [sign*]}
-review_after_merge: {features: [wallet*]}
 schedules:
   - {name: deps, kind: command, every_hours: 12, run: 'true', task: Update deps}
 retro_after_wave: false
@@ -25,8 +23,7 @@ models: {implementer: {model: opus, effort: high, fallback: sonnet}}
 
 def test_the_new_keys_round_trip_through_yaml_without_losing_a_field():
     cfg = GateConfig.from_yaml(FULL)
-    assert cfg.retries.max == 5 and cfg.hold_before_merge.features == ["sign*"]
-    assert cfg.review_after_merge.features == ["wallet*"] and cfg.schedules[0].name == "deps"
+    assert cfg.retries.max == 5 and cfg.schedules[0].name == "deps"
     assert cfg.retro_after_wave is False and cfg.smoke_test.max_fixes == 3
     assert cfg.models["implementer"].model == "opus"
     assert GateConfig.from_yaml(cfg.to_yaml()) == cfg
@@ -44,6 +41,12 @@ def test_the_new_keys_round_trip_through_yaml_without_losing_a_field():
 def test_the_old_names_are_rejected_like_any_unknown_key(old):
     with pytest.raises(ValidationError):
         GateConfig.from_yaml(old)
+
+
+@pytest.mark.parametrize("key", ["hold_before_merge", "review_after_merge"])
+def test_the_removed_keys_are_refused_with_a_pointer_to_risks(key):
+    with pytest.raises(ValidationError, match="removido: use Riscos"):
+        GateConfig.from_yaml(f"{key}: {{features: [a]}}")
 
 
 def test_permissions_default_to_allowlist_and_auto_round_trips():

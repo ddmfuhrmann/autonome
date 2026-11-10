@@ -31,7 +31,6 @@ _ROWS: list[tuple[str, str, str]] = [
     ("sp.changed", "changed", "alterada"),
     ("sp.sec.gates", "Gates", "Gates"),
     ("sp.sec.execution", "Execution", "Execução"),
-    ("sp.sec.human-checkpoints", "Human checkpoints", "Pontos de decisão humana"),
     ("sp.sec.review", "Review", "Revisão"),
     ("sp.sec.triage", "Triage", "Triage"),
     ("sp.sec.smoke-test", "Smoke test", "Smoke test"),

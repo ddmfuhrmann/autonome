@@ -78,3 +78,11 @@ test("the risk endpoints match the contract: the stale list the runner reads and
     globalThis.fetch = real;
   }
 });
+
+test("the runner does not read a task body key the contract says is gone", () => {
+  const c = CONTRACT.task_body;
+  for (const file of ["run.ts", "context.ts"]) {
+    const text = readFileSync(new URL(`./${file}`, import.meta.url.replace("/dist/", "/src/")), "utf8");
+    for (const key of c.absent) assert.ok(!text.includes(key), `${file} still names ${key}`);
+  }
+});

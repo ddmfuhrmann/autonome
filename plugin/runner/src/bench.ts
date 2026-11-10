@@ -48,7 +48,7 @@ async function reviewerCase(who: RoleModel): Promise<Omit<Score, "role" | "case"
   const { dir, done } = checkout(`${commit}~1`, commit);
   try {
     const task = { id: 25, project: "shortlink", status: "running", feature: "links", layers: ["api", "domain"],
-      body: { title: "POST /links with URL validation", spec: "", acceptance: [], plan_id: 16, seq: 2, hold_before_merge: false } };
+      body: { title: "POST /links with URL validation", spec: "", acceptance: [], plan_id: 16, seq: 2 } };
     const { result, cost } = await review(task, readFileSync(join(BENCH, "reviewer-briefing.md"), "utf8"), dir,
       git(SHORTLINK, "rev-parse", `${commit}~1`), who);
     const text = result.findings.map((f) => f.issue).join("\n");
@@ -69,7 +69,7 @@ async function reviewerSeverityCase(who: RoleModel): Promise<Omit<Score, "role" 
   const { dir, done } = checkout(`${commit}~1`, commit, SHORTLINK_V2);
   try {
     const task = { id: 115, project: "shortlink-v2", status: "running", feature: "links", layers: ["api"],
-      body: { title: "POST /links and GET /{code}", spec: "", acceptance: [], plan_id: 0, seq: 8, hold_before_merge: false } };
+      body: { title: "POST /links and GET /{code}", spec: "", acceptance: [], plan_id: 0, seq: 8 } };
     const { result, cost } = await review(task, readFileSync(join(BENCH, "reviewer-v2-briefing.md"), "utf8"), dir,
       git(SHORTLINK_V2, "rev-parse", `${commit}~1`), who);
     const raw500 = result.findings.find((f) => /\b500\b|RuntimeError/.test(f.issue));
@@ -89,7 +89,7 @@ async function reviewerInventedApiCase(who: RoleModel): Promise<Omit<Score, "rol
   const { dir, done } = checkout(`${commit}~1`, commit, AUTONOME);
   try {
     const task = { id: 478, project: "autonome", status: "running", feature: "triage", layers: ["integration", "application", "test"],
-      body: { title: "The triage module: questions, backends, verdict", spec: "", acceptance: [], plan_id: 471, seq: 3, hold_before_merge: false } };
+      body: { title: "The triage module: questions, backends, verdict", spec: "", acceptance: [], plan_id: 471, seq: 3 } };
     const { result, cost } = await review(task, readFileSync(join(BENCH, "reviewer-invented-api-briefing.md"), "utf8"), dir,
       git(AUTONOME, "rev-parse", `${commit}~1`), who);
     const api = result.findings.find((f) => /systemone|\/v1\/nouls|nouls|endpoint|request (body|shape)|questions/i.test(f.issue));

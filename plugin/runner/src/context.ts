@@ -14,7 +14,6 @@ export interface Task {
     acceptance: string[];
     plan_id: number;
     seq: number;
-    hold_before_merge: boolean;
     /** Reviewed by the human after it merges (review forward). */
     after_merge?: boolean;
     after_plans?: number[];
@@ -98,8 +97,6 @@ export interface GateConfig {
     task_size?: { max_lines: number };
     /** How a finished task reaches main: fast-forward, or a pull request merged by hand or by GitHub. */
     merge?: { mode: "ff" | "pr"; pr: "manual" | "auto" };
-    hold_before_merge?: { features: string[] };
-    review_after_merge?: { features: string[] };
     schedules?: Schedule[];
     review: { enabled: boolean; max_rounds: number; retry_medium?: boolean };
     retro_after_wave?: boolean;

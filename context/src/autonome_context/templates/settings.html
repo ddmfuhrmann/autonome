@@ -188,12 +188,6 @@ srow srow--{{ prefix if prefix != 'smoke_test-checks' else 'checks' }}{% if (pre
     {{ field('interactive', 'interactive', 'check') }}
   </section>
 
-  <section class="ssec{{ sec('Human checkpoints') }}" id="human-checkpoints">
-    <h2>{{ t('sp.sec.human-checkpoints') }}</h2>
-    {{ field('hold_before_merge-features', 'hold_before_merge.features', 'chips') }}
-    {{ field('review_after_merge-features', 'review_after_merge.features', 'chips') }}
-  </section>
-
   <section class="ssec{{ sec('Review') }}" id="review">
     <h2>{{ t('sp.sec.review') }}</h2>
     {{ field('review-enabled', 'review.enabled', 'check') }}

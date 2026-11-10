@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from autonome_context import briefing, plans, rules, store
@@ -29,12 +32,9 @@ def test_in_pr_task_cannot_be_abandoned_by_anyone():
     assert rules.allowed("task", "in_pr", "pending", "human")
 
 
-def test_draft_revise_approve_queues_tasks_with_hold_before_merge(run_db, project, indexer):
+def test_draft_revise_approve_queues_tasks_that_never_wait_before_merge(run_db, project, indexer):
     async def go(conn):
         await add_feature(conn, project, "signup")
-        async with conn.transaction():
-            await store.create_document(conn, indexer, project=project, type="gate_config", status="active",
-                                        body={"yaml": "hold_before_merge: {features: [sign*]}"})
         plan_id = await plans.draft(conn, indexer, project, "signup", ["ui", "api"], plan_body())
         await plans.draft(conn, indexer, project, "signup", ["ui", "api"], plan_body(goal="Signup v2"), plan_id)
         with pytest.raises(rules.Forbidden):
@@ -50,7 +50,10 @@ def test_draft_revise_approve_queues_tasks_with_hold_before_merge(run_db, projec
     assert plan["status"] == "approved" and plan["version"] == 2 and plan["body"]["goal"] == "Signup v2"
     assert [t["status"] for t in tasks] == ["pending", "pending"]
     assert tasks[0]["layers"] == ["ui"] and tasks[1]["body"]["depends_on"] == [tasks[0]["id"]]
-    assert all(t["body"]["hold_before_merge"] for t in tasks)
+    contract = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "runner-context.json").read_text())["task_body"]
+    for t in tasks:
+        assert set(t["body"]) == set(contract["fields"])
+        assert not set(contract["absent"]) & set(t["body"]) and t["body"]["after_merge"] is False
 
 
 def test_task_briefing_has_spec_out_of_scope_and_layer_conventions(run_db, project, indexer):
