@@ -1,4 +1,11 @@
 {
+  "since": "2026-11-01T00:00:00+00:00",
+  "totals": {
+    "blocked": 0,
+    "friction_clusters": 0,
+    "open_debt": 0,
+    "review_findings": 0
+  },
   "handoffs": 14,
   "adherence": [
     {

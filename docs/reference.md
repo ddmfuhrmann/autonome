@@ -22,7 +22,7 @@ All take `project` (the project slug) unless noted. Ids are document ids.
 | `search` | `query`, `project`, `feature?`, `layer?`, `type?` (plan, task, handoff, decision, convention, backlog…), `mode?` (`vector` default, `fts` for exact names, `hybrid`), `k?` = 8 | the best chunk of each matching document: id, type, feature, section, text, score; vector hits below the similarity cutoff are left out, so an empty list means nothing relevant |
 | `history_get` | `project`, `subject`, `feature?` | what went off plan before on the subject and its related features: `plan_changes`, `deviations`, `deviation_decisions`, `preflight_revisions`, `review_blocks`, `fixes`, `blocked`, `smoke_test_failures`, `friction`, and `empty`; the newest 8 of each, 240 characters per text |
 | `conventions_get` | `project`, `layers?` | active conventions for those layers (all when omitted): id, title, layers, rule |
-| `insights_get` | `project` | how the process is going: adherence, plan items changed or skipped, gate failure rates, repeated failures, retries (failed gates and review rounds after the first), blocked tasks, reviewer findings, loose ends still open, `open_debt` (the medium and low findings each merged task left), tokens and cost with the costliest tasks (implementer and reviewer) and, in `spent.other_roles`, what the handoff, docs, preflight, tester, retro and simplifier sessions cost, conventions heavier than a quarter of the briefing, friction clusters |
+| `insights_get` | `project`, `since?` (ISO date; default: the start of the last finished wave) | how the process is going since `since` (returned, null for the whole history), each list cut to its first 20 items with the full counts in `totals` (texts cut to 80 characters, a friction cluster's example to 100 and its handoffs to 3): adherence, plan items changed or skipped, gate failure rates, repeated failures, retries (failed gates and review rounds after the first), blocked tasks, reviewer findings, loose ends still open, `open_debt` (the medium and low findings each merged task left), tokens and cost with the costliest tasks (implementer and reviewer) and, in `spent.other_roles`, what the handoff, docs, preflight, tester, retro and simplifier sessions cost, conventions heavier than a quarter of the briefing, friction clusters |
 | `gate_config_get` | `project` | `{version, config, pending}`: the gate config (null version when none is saved) and the gates approved plans will add |
 | `settings_propose` | `project`, `yaml`, `note?` | keeps a proposed gate config on the project (a new one replaces the previous; `note` up to 500 characters without control characters, `yaml` up to 64 KB). It is validated like a Settings save and is never the gate config: only the human turns it into a version, in the Settings. Returns `{ok, review_at}`, or `{error, problems}` and nothing is saved |
 
@@ -128,7 +128,7 @@ connection errors.
 | `GET /api/projects/{project}/features/{feature}/dossier` | what the docs writer needs: current doc, handoffs, plans, decisions |
 | `PUT /api/projects/{project}/features/{feature}/doc` | `{doc, layers?, commit_sha?}` |
 | `GET` / `PUT /api/projects/{project}/overview` | the system overview doc |
-| `GET /api/projects/{project}/insights` | as `insights_get` |
+| `GET /api/projects/{project}/insights?since=` | as `insights_get` (400 for a malformed `since`) |
 
 ## UI
 

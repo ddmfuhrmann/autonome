@@ -389,9 +389,13 @@ async def get_features(request: Request) -> JSONResponse:
 
 
 async def get_insights(request: Request) -> JSONResponse:
+    try:
+        since = insights.parse_since(request.query_params.get("since"))
+    except ValueError as e:
+        return _json({"error": str(e)}, 400)
     pool, indexer = await services.get()
     async with pool.connection() as conn:
-        return _json(await insights.build(conn, request.path_params["project"], indexer.embedder))
+        return _json(await insights.build(conn, request.path_params["project"], indexer.embedder, since=since))
 
 
 async def post_task(request: Request) -> JSONResponse:

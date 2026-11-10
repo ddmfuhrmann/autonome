@@ -10,7 +10,9 @@ is the git repo's folder name (or `AUTONOME_PROJECT`). You only propose: the use
 
 ## 1. Read the facts
 
-Call `insights_get` and `gate_config_get`. Then dig into the top problems with `search` (the
+Call `insights_get` and `gate_config_get`. `insights_get` covers what came after `since`, by default the
+start of the last finished wave (the retro runs after a wave, so that is this wave); pass `since` (an ISO
+date) to look further back. Each list holds its first 20 items and `totals` has the full counts. Then dig into the top problems with `search` (the
 handoffs behind a friction cluster, the outputs of a repeated failure). Rank by cost: blocked tasks
 and repeated failures first, then loose ends and retries, then low adherence, then friction.
 

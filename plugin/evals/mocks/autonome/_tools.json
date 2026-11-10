@@ -1562,12 +1562,24 @@
     },
     {
       "name": "insights_get",
-      "description": "How the process is going: adherence by feature and layer, plan items skipped or changed, gate\nfailure rates, failures that repeat across sessions, retries, blocked tasks, and friction grouped\nby meaning. The retro loop reads this.",
+      "description": "How the process is going: adherence by feature and layer, plan items skipped or changed, gate\nfailure rates, failures that repeat across sessions, retries, blocked tasks, and friction grouped\nby meaning. The retro loop reads this. It covers what came after `since` (ISO date; default: the\nstart of the last finished wave); each list keeps its first 20 items and `totals` has the full counts.",
       "inputSchema": {
         "properties": {
           "project": {
             "title": "Project",
             "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Since"
           }
         },
         "required": [

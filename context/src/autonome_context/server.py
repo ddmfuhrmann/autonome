@@ -558,13 +558,14 @@ async def decision_propose(project: str, title: str, decision: str, context: str
 
 
 @mcp.tool()
-async def insights_get(project: str) -> dict:
+async def insights_get(project: str, since: str | None = None) -> dict:
     """How the process is going: adherence by feature and layer, plan items skipped or changed, gate
     failure rates, failures that repeat across sessions, retries, blocked tasks, and friction grouped
-    by meaning. The retro loop reads this."""
+    by meaning. The retro loop reads this. It covers what came after `since` (ISO date; default: the
+    start of the last finished wave); each list keeps its first 20 items and `totals` has the full counts."""
     pool, indexer = await services.get()
     async with pool.connection() as conn:
-        return api.jsonable(await insights.build(conn, project, indexer.embedder))
+        return api.jsonable(await insights.build(conn, project, indexer.embedder, since=since))
 
 
 @mcp.tool()

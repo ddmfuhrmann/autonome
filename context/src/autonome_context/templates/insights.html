@@ -9,6 +9,8 @@
   <div class="page-head__text"><h1>{{ t('nav.insights') }}</h1>
     <p class="subtitle">{{ t('ins.sub_a', n=i.handoffs) }} <span class="mono" style="font-size: 15px">/autonome:retro</span> {{ t('ins.sub_b') }}</p></div>
 </header>
+<p class="subtitle">{{ t('ins.period', since=i.since[:10]) if i.since else t('ins.period_all') }}
+  {% for k, n in i.totals.items() if n > 20 %}<span class="tag">{{ k }}: {{ t('ins.truncated', shown=20, total=n) }}</span> {% endfor %}</p>
 <div class="stats">
   <div class="stat"><span class="stat__value">{{ i.task_outcomes.get('done', 0) }}</span><span class="stat__label">{{ t('ins.tasks_done') }}</span>
     <span class="stat__delta">{{ t('ins.in_all', n=i.task_outcomes.values()|sum) }}{% for s, n in i.task_outcomes.items() if s not in ('done', 'blocked') %} · {{ n }} {{ s|label|lower }}{% endfor %}</span></div>
