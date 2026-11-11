@@ -1,0 +1,30 @@
+{# The five parts of a summary, in short sentences: ready, decided, undone, escaped, waiting on you. #}
+{% macro parts(project, s) %}
+{% set decided = s.decided.decides + s.decided.no_risk %}
+{% set base = '/ui/p/' ~ project %}
+<div class="prose prose--sm">
+  <section aria-label="{{ t('sum.ready_h') }}">
+    <h3>{{ t('sum.ready_one') if s.ready|length == 1 else t('sum.ready', n=s.ready|length) }}</h3>
+    {% if s.ready %}<ul>{% for r in s.ready %}<li><a href="{{ base }}/documents/{{ r.task_id }}">{{ r.what or r.title }}</a></li>{% endfor %}</ul>{% endif %}
+  </section>
+  <section aria-label="{{ t('sum.decided_h') }}">
+    <h3>{{ t('sum.decided_one') if decided == 1 else t('sum.decided', n=decided) }}</h3>
+    {% if s.decided.shows %}
+    <p class="muted">{{ t('sum.shows') }}</p>
+    <ul>{% for r in s.decided.shows %}{% for d in r.decisions %}<li><a href="{{ base }}/documents/{{ d.decision_id }}">{{ d.title }}</a> <span class="muted">· {{ r.risk }}</span></li>{% endfor %}{% endfor %}</ul>
+    {% endif %}
+  </section>
+  <section aria-label="{{ t('sum.undone_h') }}">
+    <h3>{{ t('sum.undone', n=s.undone|length) }}</h3>
+    {% if s.undone %}<ul>{% for u in s.undone %}<li><a href="{{ base }}/documents/{{ u.task_id }}">{{ u.title }}</a></li>{% endfor %}</ul>{% endif %}
+  </section>
+  <section aria-label="{{ t('sum.escaped_h') }}">
+    <h3>{{ t('sum.escaped', n=s.escaped|map(attribute='escapes')|map('length')|sum) }}</h3>
+    {% if s.escaped %}<ul>{% for r in s.escaped %}{% for e in r.escapes %}<li><a href="{{ base }}/documents/{{ e.escape_id }}">{{ e.title }}</a>{% if r.risk %} <span class="muted">· {{ r.risk }}</span>{% endif %}</li>{% endfor %}{% endfor %}</ul>{% endif %}
+  </section>
+  <section aria-label="{{ t('sum.needs_h') }}">
+    <h3>{{ t('sum.needs', n=s.needs_you|length) }}</h3>
+    {% if s.needs_you %}<ul>{% for n in s.needs_you %}<li><a href="{{ base }}/documents/{{ n.id }}">{{ n.title or n.kind }}</a></li>{% endfor %}</ul>{% endif %}
+  </section>
+</div>
+{% endmacro %}

@@ -1,6 +1,6 @@
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import psycopg_pool
 import pytest
@@ -922,3 +922,142 @@ def test_approvals_show_the_sentence_and_fold_the_agent_detail_after_merge(clien
     # the MCP action text ("Spec: ...") still carries the whole spec; the card adds the sentence and the folded rest
     assert '<span class="entry__meta">Frase.</span>' in page
     assert re.search(r"<details><summary[^>]*>Details for the agent</summary>.*como-fazer", page, re.S)
+
+
+@pytest.fixture
+def only_project(project, monkeypatch):
+    """The home lists every project of the database; these tests care about one."""
+    async def mine(conn):
+        return [project]
+    monkeypatch.setattr(store, "list_projects", mine)
+
+
+def _done_task(run_db, project, title, spec, **body):
+    async def go(conn):
+        await store.create_document(conn, None, project=project, type="task", status="done",
+                                    body={"title": title, "spec": spec, "acceptance": [], **body})
+        await conn.commit()
+    run_db(go)
+
+
+def _age_documents(run_db, project, interval="2 days"):
+    """Moves everything of the project into the past by the database's own clock (the host's may differ)."""
+    async def go(conn):
+        ids = "select d.id from document d join project p on p.id = d.project_id where p.slug = %s"
+        await conn.execute(f"update document_version set created_at = now() - interval '{interval}' where document_id in ({ids})", (project,))
+        await conn.execute(f"update document set created_at = now() - interval '{interval}' where id in ({ids})", (project,))
+        await conn.commit()
+    run_db(go)
+
+
+def test_home_since_last_visit_shows_only_what_came_after_and_renews_the_cookie(client, project, run_db, only_project):
+    _done_task(run_db, project, "Old", "The old thing is ready.")
+    _age_documents(run_db, project)
+    seen = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    _done_task(run_db, project, "New", "The new thing is ready.")
+
+    client.cookies.set("last_visit", seen)
+    page = client.get("/ui")
+
+    assert "The new thing is ready." in page.text and "The old thing is ready." not in page.text
+    assert "1 task ready" in page.text
+    renewed = page.headers["set-cookie"]
+    stored = re.match(r'last_visit="?([^";]+)', renewed).group(1)
+    assert datetime.fromisoformat(stored) > datetime.fromisoformat(seen)
+
+
+def test_home_without_the_cookie_uses_the_last_24_hours(client, project, run_db, only_project):
+    _done_task(run_db, project, "Recent", "The recent thing is ready.")
+    assert "The recent thing is ready." in client.get("/ui").text
+
+    async def age(conn):
+        ids = "select d.id from document d join project p on p.id = d.project_id where p.slug = %s"
+        await conn.execute(f"update document_version set created_at = now() - interval '2 days' where document_id in ({ids})", (project,))
+        await conn.execute(f"update document set created_at = now() - interval '2 days' where id in ({ids})", (project,))
+        await conn.commit()
+    run_db(age)
+    client.cookies.clear()
+
+    assert "The recent thing is ready." not in client.get("/ui").text
+
+
+@pytest.mark.parametrize("language,heads", [
+    ("en", ["1 task ready", "decisions made by the team", "undone or sent to fix", "slipped through", "waiting on you"]),
+    ("pt-BR", ["1 task pronta", "decisões tomadas pelo time", "desfeitas ou mandadas para correção", "passaram batido", "esperando por você"]),
+])
+def test_the_wave_page_shows_the_five_parts_in_each_language(client, project, run_db, indexer, language, heads):
+    async def go(conn):
+        wave = await store.create_document(conn, None, project=project, type="wave", status="approved",
+                                           body={"title": "w", "goal": "g", "features": []})
+        await store.create_document(conn, None, project=project, type="task", status="done",
+                                    body={"title": "T", "spec": "The wallet shows it.", "acceptance": [], "wave_id": wave})
+        async with conn.transaction():
+            await store.save_singleton(conn, indexer, project, "gate_config", {"yaml": f"language: {language}\n"})
+        await conn.commit()
+        return wave
+    wave = run_db(go)
+
+    page = client.get(f"/ui/p/{project}/documents/{wave}").text
+
+    assert "The wallet shows it." in page
+    assert all(h in page for h in heads)
+
+
+def test_the_auto_refresh_does_not_renew_the_cookie_nor_move_the_window(client, project, run_db, only_project):
+    seen = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    _done_task(run_db, project, "New", "The new thing is ready.")
+    client.cookies.set("last_visit", seen)
+
+    page = client.get("/ui", headers={"X-Refresh": "1"})
+
+    assert "set-cookie" not in page.headers
+    assert "The new thing is ready." in page.text
+
+
+@pytest.mark.parametrize("cookie", ["not-a-date", "2999-01-01T00:00:00+00:00"])
+def test_home_with_an_invalid_or_future_cookie_uses_the_last_24_hours(client, project, run_db, only_project, cookie):
+    _done_task(run_db, project, "Recent", "The recent thing is ready.")
+    client.cookies.set("last_visit", cookie)
+
+    assert "The recent thing is ready." in client.get("/ui").text
+
+
+def test_home_with_nothing_new_says_so(client, project, run_db, only_project):
+    _done_task(run_db, project, "Old", "The old thing is ready.")
+    _age_documents(run_db, project)
+    client.cookies.set("last_visit", (datetime.now(UTC) - timedelta(hours=1)).isoformat())
+
+    page = client.get("/ui").text
+
+    assert "Nothing new since then." in page and "The old thing is ready." not in page
+
+
+def test_the_wave_page_lists_shows_decisions_undone_and_escaped_with_links(client, project, run_db):
+    async def go(conn):
+        wave = await store.create_document(conn, None, project=project, type="wave", status="approved",
+                                           body={"title": "w", "goal": "g", "features": []})
+        await add_feature(conn, project, "wallet")
+        risk = await store.create_document(
+            conn, None, project=project, type="risk", status="active", feature="wallet",
+            body={"title": "Money moves", "where": "x", "what_can_go_wrong": "y", "features": ["wallet"],
+                  "paths": [], "level": "shows", "protection": ""})
+        decision = await store.create_document(
+            conn, None, project=project, type="decision", status="accepted", feature="wallet",
+            body={"title": "Chose rounding", "decision": "d",
+                  "triage_history": [{"verdict": "accept", "backend": "jev"}]})
+        undo = await store.create_document(
+            conn, None, project=project, type="task", status="pending", feature="wallet",
+            body={"title": "Undo: rounding", "spec": "s", "acceptance": [], "source": f"decision:{decision}"})
+        escape = await store.create_document(
+            conn, None, project=project, type="escape", status="active",
+            body={"title": "Rounded wrong", "source": "reported", "source_id": "1", "paths": [], "risks": [risk]})
+        await conn.commit()
+        return wave, decision, undo, escape
+
+    wave, decision, undo, escape = run_db(go)
+
+    page = client.get(f"/ui/p/{project}/documents/{wave}").text
+
+    for doc_id, title in ((decision, "Chose rounding"), (undo, "Undo: rounding"), (escape, "Rounded wrong")):
+        assert re.search(rf'<a href="/ui/p/{project}/documents/{doc_id}">{title}</a>', page)
+    assert "Decisions on risks that show:" in page and "Money moves" in page

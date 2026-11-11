@@ -539,12 +539,36 @@ def _stages(run: dict | None, status: str) -> list[tuple[str, str]]:
 # --- pages ---------------------------------------------------------------------------------------
 
 
+HOME_SUMMARIES = 10
+
+
 async def home(request: Request) -> Response:
+    from . import summary  # summary reads from this module
+    now = datetime.now(UTC)
+    since = _last_visit(request.cookies.get("last_visit"), now)
     pool, _ = await services.get()
     async with pool.connection() as conn:
         projects = [{"slug": p, **await _side(conn, p)} for p in await store.list_projects(conn)]
-    projects.sort(key=lambda p: p["last_activity"] or datetime.min.replace(tzinfo=UTC), reverse=True)
-    return await render(request, "home.html", projects=projects)
+        projects.sort(key=lambda p: p["last_activity"] or datetime.min.replace(tzinfo=UTC), reverse=True)
+        for i, p in enumerate(projects):
+            p["since"] = None
+            if i >= HOME_SUMMARIES or not (p["last_activity"] and _when(p["last_activity"]) >= since):
+                continue  # the most recently active projects only; the rest have nothing new
+            s = await summary.build(conn, p["slug"], since=since)
+            p["since"] = s if (s["ready"] or s["undone"] or s["escaped"] or s["needs_you"]
+                               or s["decided"]["shows"] or s["decided"]["decides"] or s["decided"]["no_risk"]) else None
+    response = await render(request, "home.html", projects=projects, since=since)
+    if request.headers.get("X-Refresh"):
+        return response  # the page's own auto-refresh is not a new visit: the window stays the cookie's
+    response.set_cookie("last_visit", now.isoformat(), max_age=365 * 24 * 3600, samesite="lax")
+    return response
+
+
+def _last_visit(cookie: str | None, now: datetime) -> datetime:
+    """When the viewer last opened the home (the `last_visit` cookie); the last 24 hours without a usable one."""
+    at = _when(cookie) if cookie else None
+    at = at if at is None or at.tzinfo else at.replace(tzinfo=UTC)
+    return at if at and at <= now else now - timedelta(hours=24)
 
 
 async def _readable(conn, hits: list) -> list[dict]:
@@ -763,7 +787,9 @@ async def _wave(conn, wave: dict) -> dict:
     all_tasks = [t for f in feats for t in f["tasks"]]
     failures = Counter(g["task_id"] for g in await store.gate_runs(conn, project=wave["project"], limit=5000)
                        if not g["passed"])
-    return {"features": feats, "progress": _progress(all_tasks), "summary": _run_summary(feats, failures)}
+    from . import summary  # summary reads from this module
+    return {"features": feats, "progress": _progress(all_tasks), "summary": _run_summary(feats, failures),
+            "wave_summary": await summary.build(conn, wave["project"], wave_id=wave["id"])}
 
 
 def _run_summary(feats: list[dict], gate_failures: Counter) -> dict:

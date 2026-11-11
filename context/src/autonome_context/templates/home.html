@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_summary.html" as sm with context %}
 {% block title %}{{ t('home.title') }}{% endblock %}
 {% block main %}
 <div class="stack stack--lg" data-refresh="10">
@@ -10,6 +11,13 @@
   </div>
 </header>
 {% if projects %}
+<section class="stack" id="since" data-live aria-labelledby="since-h">
+  <div class="section-head"><h2 id="since-h">{{ t('home.since_h') }}</h2><span class="muted">{{ since|when }}</span></div>
+  {% for p in projects if p.since %}
+  <div class="card"><div class="card__head"><h3 class="card__title">{{ p.slug }}</h3></div>
+    <div class="card__body">{{ sm.parts(p.slug, p.since) }}</div></div>
+  {% else %}<p class="empty">{{ t('home.since_none') }}</p>{% endfor %}
+</section>
 <div class="entries" id="projects" data-live>
   {% for p in projects %}
   <a class="entry" href="/ui/p/{{ p.slug }}">

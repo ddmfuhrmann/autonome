@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
+{% import "_summary.html" as sm with context %}
 {% block title %}{{ doc|ref }}{% endblock %}
 {% block crumbs %}<a href="/ui/p/{{ project }}/waves">{{ t('nav.waves') }}</a><span class="sep">/</span><span aria-current="page">{{ doc|ref }}</span>{% endblock %}
 {% block main %}
@@ -15,6 +16,11 @@
 </div>
 
 {{ ui.decision(project, doc, actions) }}
+
+<section class="card" aria-labelledby="wsum-h">
+  <div class="card__head"><h2 class="card__title" id="wsum-h">{{ t('wave.summary_h') }}</h2></div>
+  <div class="card__body">{{ sm.parts(project, wave_summary) }}</div>
+</section>
 
 <div class="grid grid--4">
   <div class="stat"><span class="label">{{ t('wave.tasks_done') }}</span><span class="stat__value">{{ progress.done }}<span class="muted" style="font-size: 16px"> / {{ progress.total }}</span></span>{{ ui.progress(progress) }}</div>
