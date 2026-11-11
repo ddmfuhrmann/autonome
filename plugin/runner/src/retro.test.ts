@@ -24,7 +24,7 @@ test("a finished wave gets one retro and is marked with what the retro proposed"
   context(undefined, marked);
   const seen: number[] = [];
   const n = await retroFinishedWaves({ project: "p", repo: ".", log: () => {} },
-    async (w) => { seen.push(w.id); return "proposed C-91 input validation (evidence T-25, T-27)"; });
+    async (w) => { seen.push(w.id); return "proposed C-91 input validation (evidence T-25, T-27)"; }, async () => true);
   assert.equal(n, 1);
   assert.deepEqual(seen, [18]);
   assert.deepEqual(marked, [{ summary: "proposed C-91 input validation (evidence T-25, T-27)" }]);
@@ -33,17 +33,17 @@ test("a finished wave gets one retro and is marked with what the retro proposed"
 test("a wave is not marked when the account ran out of usage", async () => {
   const marked: unknown[] = [];
   context(undefined, marked);
-  await retroFinishedWaves({ project: "p", repo: ".", log: () => {} }, async () => { throw new Error("You've hit your session limit · resets 3:40pm"); });
+  await retroFinishedWaves({ project: "p", repo: ".", log: () => {} }, async () => { throw new Error("You've hit your session limit · resets 3:40pm"); }, async () => true);
   assert.deepEqual(marked, []);
 });
 
 test("a failed retro session still marks the wave, and the gate config can turn the retro off", async () => {
   const marked: { summary: string }[] = [];
   context(undefined, marked);
-  await retroFinishedWaves({ project: "p", repo: ".", log: () => {} }, async () => { throw new Error("rate limited"); });
+  await retroFinishedWaves({ project: "p", repo: ".", log: () => {} }, async () => { throw new Error("rate limited"); }, async () => true);
   assert.match(marked[0].summary, /the retro session failed: Error: rate limited/);
   const none: unknown[] = [];
   context(false, none);
-  assert.equal(await retroFinishedWaves({ project: "p", repo: ".", log: () => {} }, async () => "x"), 0);
+  assert.equal(await retroFinishedWaves({ project: "p", repo: ".", log: () => {} }, async () => "x", async () => true), 0);
   assert.deepEqual(none, []);
 });

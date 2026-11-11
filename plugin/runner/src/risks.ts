@@ -32,7 +32,7 @@ export function protectionPrompt(risk: StaleRisk, cfg: GateConfig["config"]): st
   ].filter(Boolean).join("\n\n");
 }
 
-async function askModel(prompt: string, opts: RisksOptions, cfg: GateConfig["config"]): Promise<{ text: string; cost: number }> {
+export async function askModel(prompt: string, opts: RisksOptions, cfg: GateConfig["config"]): Promise<{ text: string; cost: number }> {
   let text = "";
   let cost = 0;
   for await (const msg of query({

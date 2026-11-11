@@ -10,7 +10,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import briefing, insights, plans, risks, rules, services, store
+from . import briefing, insights, plans, risks, rules, services, store, summary
 from .gates import GateConfig
 
 
@@ -815,6 +815,37 @@ async def wave_retro_done(request: Request) -> JSONResponse:
     return _json({"ok": True})
 
 
+class SummaryText(BaseModel):
+    """The docs role's paragraph about a finished wave."""
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=3000)
+
+
+async def get_wave_summary(request: Request) -> JSONResponse:
+    """What the wave summary page is built from, for the docs role to write its paragraph."""
+    pool, _ = await services.get()
+    async with pool.connection() as conn:
+        wave = await store.get_document(conn, int(request.path_params["doc_id"]))
+        if not wave or wave["type"] != "wave":
+            return _json({"error": "not a wave"}, 404)
+        return _json(await summary.build(conn, wave["project"], wave_id=wave["id"]))
+
+
+async def put_wave_summary_text(request: Request) -> JSONResponse:
+    try:
+        body = SummaryText.model_validate(await request.json())
+    except ValidationError as e:
+        return _json({"error": str(e)}, 400)
+    pool, _ = await services.get()
+    async with pool.connection() as conn:
+        async with conn.transaction():
+            wave = await store.get_document(conn, int(request.path_params["doc_id"]))
+            if not wave or wave["type"] != "wave":
+                return _json({"error": "not a wave"}, 404)
+            await store.add_version(conn, None, wave["id"], {**wave["body"], "summary_text": body.text.strip()})
+    return _json({"ok": True})
+
+
 async def post_events(request: Request) -> JSONResponse:
     """The runner streams what its sessions are doing: {project, events: [{task_id?, plan_id?, role, kind, text}]}."""
     body = await request.json()
@@ -907,6 +938,8 @@ def routes() -> list:
         Route("/api/plans/{doc_id:int}/preflight-triage", post_preflight_triage, methods=["POST"]),
         Route("/api/decisions/{doc_id:int}/screen", post_screen, methods=["POST"]),
         Route("/api/waves/{doc_id:int}/retro-done", wave_retro_done, methods=["POST"]),
+        Route("/api/waves/{doc_id:int}/summary", get_wave_summary),
+        Route("/api/waves/{doc_id:int}/summary-text", put_wave_summary_text, methods=["PUT"]),
         Route("/api/projects/{project}/briefing", get_briefing),
         Route("/api/projects/{project}/gate-config", get_gate_config),
         Route("/api/events", post_events, methods=["POST"]),

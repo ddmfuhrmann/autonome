@@ -6,6 +6,7 @@ import { context, languageRule, roleModel, type Effort, type Plan } from "./cont
 import { mainCheckout } from "./git.js";
 import { isUsageLimit } from "./limits.js";
 import { sessionEnv } from "./secrets.js";
+import { writeWaveSummary } from "./wave-summary.js";
 
 export interface RetroOptions {
   project: string;
@@ -31,11 +32,12 @@ function retroPrompt(wave: Plan, project: string): string {
 }
 
 /** Runs the retro on every finished wave not done yet. `run` is the session, injectable for tests. */
-export async function retroFinishedWaves(opts: RetroOptions, run = runRetro): Promise<number> {
+export async function retroFinishedWaves(opts: RetroOptions, run = runRetro, summarize = writeWaveSummary): Promise<number> {
   const cfg = (await context.gateConfig(opts.project)).config;
   if (cfg.retro_after_wave === false) return 0;
   const waves = await context.wavesWithoutRetro(opts.project);
   for (const wave of waves) {
+    if (!wave.body.summary_text) await summarize(wave, opts);
     opts.log(`wave #${wave.id} ${wave.body.title} finished: running the retro on its evidence`);
     let summary: string;
     try {

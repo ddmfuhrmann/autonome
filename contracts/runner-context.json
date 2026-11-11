@@ -121,6 +121,22 @@
     "item": {"risk_id": 41, "protection": "Every charge is checked by the context tests and the reviewer reads the idempotency rule. One double charge got through after a retry.", "basis": "0f3a9c1d2b4e6a58"},
     "body": {"protection": "Every charge is checked by the context tests and the reviewer reads the idempotency rule. One double charge got through after a retry.", "basis": "0f3a9c1d2b4e6a58"}
   },
+  "wave_summary": {
+    "endpoint": "GET /api/waves/{id}/summary",
+    "about": "What the runner reads to write the wave's paragraph: only these top-level keys are used.",
+    "body": {
+      "ready": [{"task_id": 4, "title": "First", "what": "The wallet shows the balance.", "feature": "wallet"}],
+      "decided": {"shows": [], "decides": 2, "no_risk": 0},
+      "undone": [], "escaped": [],
+      "needs_you": [{"kind": "plans", "id": 9, "title": "Next wave"}]
+    }
+  },
+  "wave_summary_text": {
+    "endpoint": "PUT /api/waves/{id}/summary-text",
+    "about": "The paragraph the docs role wrote about a finished wave, from GET /api/waves/{id}/summary.",
+    "item": {"wave_id": 18, "text": "The wallet now shows the balance and the ledger keeps every entry. Nothing got past the checks."},
+    "body": {"text": "The wallet now shows the balance and the ledger keeps every entry. Nothing got past the checks."}
+  },
   "task_body": {
     "about": "The body of a task the runner claims. `fields` are what the context writes for a new task; `absent` are keys that no longer exist (the config keys hold_before_merge and review_after_merge are gone, risks replace them), so the runner never reads them.",
     "fields": ["title", "spec", "acceptance", "plan_id", "seq", "depends_on", "after_merge"],

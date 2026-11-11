@@ -19,7 +19,7 @@
 
 <section class="card" aria-labelledby="wsum-h">
   <div class="card__head"><h2 class="card__title" id="wsum-h">{{ t('wave.summary_h') }}</h2></div>
-  <div class="card__body">{{ sm.parts(project, wave_summary) }}</div>
+  <div class="card__body">{% if doc.body.summary_text %}<p class="prose" id="wave-summary-text">{{ doc.body.summary_text }}</p>{% endif %}{{ sm.parts(project, wave_summary) }}</div>
 </section>
 
 <div class="grid grid--4">

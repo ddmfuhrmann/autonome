@@ -271,6 +271,24 @@ def test_finished_waves_are_listed_until_retro_done(client, project, run_db, ind
     assert "What the process learned" in client.get(f"/ui/p/{project}/documents/{wave}").text
 
 
+def test_the_wave_summary_text_is_stored_validated_and_shown_on_the_wave_page(client, project, run_db, indexer):
+    async def go(conn):
+        await add_feature(conn, project, "links")
+        a = await plans.draft(conn, indexer, project, "links", [], PlanBody(title="L", goal="g", tasks=[TaskSpec(title="t", spec="s")]))
+        wave = await plans.draft_wave(conn, indexer, project, plans.WaveBody(title="MVP", goal="g", features=[plans.WaveFeature(plan_id=a)]))
+        await conn.commit()
+        return wave
+    wave = run_db(go)
+    assert set(client.get(f"/api/waves/{wave}/summary").json()) >= {"ready", "decided", "undone", "escaped", "needs_you"}
+    assert "Links now count clicks." not in client.get(f"/ui/p/{project}/documents/{wave}").text
+    assert client.put(f"/api/waves/{wave}/summary-text", json={"text": "Links now count clicks."}).json() == {"ok": True}
+    assert "Links now count clicks." in client.get(f"/ui/p/{project}/documents/{wave}").text
+    assert client.put(f"/api/waves/{wave}/summary-text", json={"text": ""}).status_code == 400
+    assert client.put(f"/api/waves/{wave}/summary-text", json={"text": "x", "other": 1}).status_code == 400
+    assert client.put("/api/waves/999999999/summary-text", json={"text": "x"}).status_code == 404
+    assert client.get("/api/waves/999999999/summary").status_code == 404
+
+
 def test_a_decision_without_a_target_is_refused_clearly(client, project, blocked_task, run_db):
     r = client.post(f"/ui/p/{project}/documents/{blocked_task}/transition", data={}, headers=FETCH)
     assert r.status_code == 400 and "no target status" in r.json()["error"]

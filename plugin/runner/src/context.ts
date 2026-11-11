@@ -418,6 +418,9 @@ export const context = {
   wavesWithoutRetro: (project: string) => call<Plan[]>(`/api/projects/${project}/waves/without-retro`),
   waveRetroDone: (waveId: number, summary: string) =>
     call<{ ok: boolean }>(`/api/waves/${waveId}/retro-done`, { method: "POST", body: JSON.stringify({ summary }) }),
+  waveSummary: (waveId: number) => call<Record<string, unknown>>(`/api/waves/${waveId}/summary`),
+  putWaveSummaryText: (waveId: number, text: string) =>
+    call<{ ok: boolean }>(`/api/waves/${waveId}/summary-text`, { method: "PUT", body: JSON.stringify({ text }) }),
   briefing: (project: string, taskId: number) =>
     call<{ text: string }>(`/api/projects/${project}/briefing?task_id=${taskId}`),
   gateConfig: (project: string) => call<GateConfig>(`/api/projects/${project}/gate-config`),

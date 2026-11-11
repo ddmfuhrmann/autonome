@@ -108,6 +108,8 @@ connection errors.
 | `GET /api/projects/{project}/state` | a snapshot for watchers: tasks (status, last reason, after-merge review), plans, waves, and what waits (`blocks` true or false) |
 | `GET /api/projects/{project}/waves/without-retro` | finished waves the retro has not looked at |
 | `POST /api/waves/{id}/retro-done` | `{summary}` |
+| `GET /api/waves/{id}/summary` | what the wave summary page shows (ready, decided, undone, escaped, needs you) |
+| `PUT /api/waves/{id}/summary-text` | `{text}`: the docs role's paragraph about the finished wave, shown above the summary parts |
 | `POST /api/projects/{project}/tasks` | queue a task in the maintenance plan (schedules): `{title, spec, source, feature?, layers?}` |
 
 ### The triage

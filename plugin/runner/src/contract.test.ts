@@ -79,6 +79,27 @@ test("the risk endpoints match the contract: the stale list the runner reads and
   }
 });
 
+test("the wave summary text endpoint matches the contract", async () => {
+  const real = globalThis.fetch;
+  const calls: { url: string; method?: string; body?: string }[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    calls.push({ url, method: init?.method, body: init?.body as string | undefined });
+    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    assert.deepEqual(await context.waveSummary(18), { ok: true });
+    assert.ok(calls[0].url.endsWith("/api/waves/18/summary"));
+    calls.length = 0;
+    const c = CONTRACT.wave_summary_text;
+    await context.putWaveSummaryText(c.item.wave_id, c.item.text);
+    assert.deepEqual(JSON.parse(calls[0].body!), c.body);
+    assert.equal(calls[0].method, "PUT");
+    assert.ok(calls[0].url.endsWith(`/api/waves/${c.item.wave_id}/summary-text`));
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 test("the runner does not read a task body key the contract says is gone", () => {
   const c = CONTRACT.task_body;
   for (const file of ["run.ts", "context.ts"]) {

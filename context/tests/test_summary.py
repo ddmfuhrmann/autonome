@@ -128,3 +128,19 @@ def test_only_decisions_settled_by_the_triage_are_decided(run_db, project):
     decisions = [d for r in s["decided"]["shows"] for d in r["decisions"]]
     assert sorted((d["title"], d["status"]) for d in decisions) == [("listed", "accepted"), ("refused", "rejected")]
     assert s["decided"]["decides"] == 3 and s["decided"]["no_risk"] == 0
+
+
+def test_the_wave_summary_contract_has_the_keys_build_returns(run_db, project):
+    import json
+    from pathlib import Path
+
+    contract = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "runner-context.json").read_text())["wave_summary"]["body"]
+
+    async def go(conn):
+        return await summary.build(conn, project, wave_id=await _seed(conn, project))
+
+    built = run_db(go)
+    assert set(contract) == set(built)
+    assert set(contract["decided"]) == set(built["decided"])
+    assert set(contract["ready"][0]) == set(built["ready"][0])
+    assert set(contract["needs_you"][0]) <= {"kind", "id", "title"}
