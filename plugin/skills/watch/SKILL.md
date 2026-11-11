@@ -46,6 +46,10 @@ only wakes up on a new line, so following a run costs nothing while nothing happ
    worktree. Never resume it yourself: `queue_resume` asks the user in a dialog you cannot answer.
    A paused task shows as `paused` in `approvals_list`, with resume and abandon.
 
+6. **A wave finished?** Call `summary_get` (`project`, `wave_id` from the line) and tell the user,
+   in a few short lines: what got ready, what was decided for them by risk, what was undone, what
+   got past, and what needs them. Start with `text` when it is there.
+
 Stop the monitor when the user asks, or when the run is over and nothing waits.
 
 `autonome watch --project <slug> --once` prints the summary and what waits, and exits: use it for a

@@ -1,6 +1,7 @@
 from autonome_context import store, summary
 
 from conftest import FakeEmbedder
+from test_web import client  # noqa: F401  (fixture)
 
 EMBEDDER = FakeEmbedder()
 
@@ -128,6 +129,33 @@ def test_only_decisions_settled_by_the_triage_are_decided(run_db, project):
     decisions = [d for r in s["decided"]["shows"] for d in r["decisions"]]
     assert sorted((d["title"], d["status"]) for d in decisions) == [("listed", "accepted"), ("refused", "rejected")]
     assert s["decided"]["decides"] == 3 and s["decided"]["no_risk"] == 0
+
+
+def test_summary_get_gives_the_five_parts_and_the_text_of_the_project_asked(client, run_db, project):
+    from autonome_context import server
+
+    async def go(conn):
+        wave = await _seed(conn, project)
+        await _seed(conn, project + "-other")
+        await store.add_version(conn, None, wave, {"title": "w", "features": [], "summary_text": "All ready."})
+        return wave
+
+    wave = run_db(go)
+    s = run_db(lambda c: server.summary_get(project, wave_id=wave))
+
+    assert {"ready", "decided", "undone", "escaped", "needs_you"} <= set(s)
+    assert len(s["ready"]) == 2 and s["decided"]["decides"] == 3 and s["text"] == "All ready."
+    assert "error" in run_db(lambda c: server.summary_get(project + "-other", wave_id=wave))
+    assert "text" not in run_db(lambda c: server.summary_get(project, since="2000-01-01"))
+
+
+def test_summary_get_of_a_wave_without_text_has_no_text_key(client, run_db, project):
+    from autonome_context import server
+
+    wave = run_db(lambda c: _seed(c, project))
+    s = run_db(lambda c: server.summary_get(project, wave_id=wave))
+
+    assert "error" not in s and "text" not in s and len(s["ready"]) == 2
 
 
 def test_the_wave_summary_contract_has_the_keys_build_returns(run_db, project):

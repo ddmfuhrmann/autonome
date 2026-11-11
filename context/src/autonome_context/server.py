@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from . import api, backlog, cards, evaluation, history, i18n, imports, insights, plans, risks, rules, services, settings_proposal, store, web
+from . import api, backlog, cards, evaluation, history, i18n, imports, insights, plans, risks, rules, services, settings_proposal, store, summary, web
 from .chunking import DEFAULT_STRATEGY, STRATEGIES
 from .handoff import Handoff
 from .migrate import migrate
@@ -570,6 +570,25 @@ async def insights_get(project: str, since: str | None = None) -> dict:
     pool, indexer = await services.get()
     async with pool.connection() as conn:
         return api.jsonable(await insights.build(conn, project, indexer.embedder, since=since))
+
+
+@mcp.tool()
+async def summary_get(project: str,
+                      wave_id: Annotated[int | None, Field(description="the wave to summarize; omit to use `since`")] = None,
+                      since: Annotated[str | None, Field(description="ISO date; used when no wave_id is given")] = None) -> dict:
+    """What a wave (or the period since a date) left in product words: `ready`, `decided` (by risk),
+    `undone`, `escaped` and `needs_you`, plus `text` (the wave's written paragraph) when it has one."""
+    pool, _ = await services.get()
+    async with pool.connection() as conn:
+        try:
+            built = await summary.build(conn, project, wave_id=wave_id, since=since)
+        except ValueError as e:
+            return {"error": str(e)}
+        if wave_id is not None:
+            wave = await store.get_document(conn, wave_id)
+            if wave["body"].get("summary_text"):
+                built["text"] = wave["body"]["summary_text"]
+    return api.jsonable(built)
 
 
 @mcp.tool()

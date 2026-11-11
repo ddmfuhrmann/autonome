@@ -1590,6 +1590,49 @@
       }
     },
     {
+      "name": "summary_get",
+      "description": "What a wave (or the period since a date) left in product words: `ready`, `decided` (by risk),\n`undone`, `escaped` and `needs_you`, plus `text` (the wave's written paragraph) when it has one.",
+      "inputSchema": {
+        "properties": {
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "wave_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "the wave to summarize; omit to use `since`",
+            "title": "Wave Id"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "ISO date; used when no wave_id is given",
+            "title": "Since"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object",
+        "title": "summary_getArguments"
+      }
+    },
+    {
       "name": "convention_propose",
       "description": "Suggest a new or changed convention. It stays proposed until a human activates it in the UI.",
       "inputSchema": {
