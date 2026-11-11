@@ -14,7 +14,7 @@
   <div class="filters">
     <span><label for="mode">{{ t('sr.mode') }}</label><select name="mode" id="mode">{% for m in modes %}<option value="{{ m }}" {{ 'selected' if m == mode }}>{{ m|label|lower }}</option>{% endfor %}</select></span>
     <span><label for="strategy">{{ t('sr.strategy') }}</label><select name="strategy" id="strategy">{% for s in strategies %}<option {{ 'selected' if s == strategy }}>{{ s }}</option>{% endfor %}</select></span>
-    <span><label for="type">{{ t('sr.type') }}</label><select name="type" id="type"><option value="">{{ t('sr.any') }}</option>{% for ty in types %}<option value="{{ ty }}" {{ 'selected' if filters.get('type') == ty }}>{{ ty }}</option>{% endfor %}</select></span>
+    <span><label for="type">{{ t('sr.type') }}</label><select name="type" id="type"><option value="">{{ t('sr.any') }}</option>{% for ty in types %}<option value="{{ ty }}" {{ 'selected' if filters.get('type') == ty }}>{{ ty|label }}</option>{% endfor %}</select></span>
     <span><label for="feature">{{ t('sr.feature') }}</label><input type="text" name="feature" id="feature" value="{{ filters.get('feature','') }}" placeholder="{{ t('sr.any') }}" size="12"></span>
     <span><label for="layer">{{ t('sr.layer') }}</label><input type="text" name="layer" id="layer" value="{{ filters.get('layer','') }}" placeholder="{{ t('sr.any') }}" size="10"></span>
   </div>

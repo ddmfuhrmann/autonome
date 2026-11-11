@@ -103,7 +103,7 @@
         <div class="callout callout--hold"><div><strong>{{ t('dl.waiting_on_you') }}</strong> {{ t('dl.proposed_note', type=d.type|label|lower) }} <a href="/ui/p/{{ project }}/approvals">{{ t('dl.review_in_approvals') }}</a></div></div>
         {% endif %}
         <dl class="props">
-          <dt>{{ t('dl.p_type') }}</dt><dd><span class="tag">{{ d.type }}</span></dd>
+          <dt>{{ t('dl.p_type') }}</dt><dd><span class="tag">{{ d.type|label }}</span></dd>
           {% if d.status %}<dt>{{ t('dl.p_status') }}</dt><dd>{{ ui.st(d.status, sm=true) }}</dd>{% endif %}
           {% if d.feature %}<dt>{{ t('dl.p_feature') }}</dt><dd><a class="tag tag--feature" href="{{ url(toggle=('feature', d.feature)) }}">{{ d.feature }}</a></dd>{% endif %}
           {% if d.layers %}<dt>{{ t('dl.p_layers') }}</dt><dd>{% for l in d.layers %}<span class="tag tag--layer">{{ l }}</span>{% endfor %}</dd>{% endif %}

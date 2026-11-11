@@ -342,3 +342,20 @@ def test_the_conditional_branches_of_the_config_and_memory_pages_have_no_english
     assert "vai sair" in review.text and "will go" not in review.text
     kept = client.post(url, data={"keep": "e2e"})
     assert "mantido no rascunho" in kept.text and "kept in the draft" not in kept.text
+
+
+@pytest.mark.parametrize("language, label", [("pt-BR", "Risco"), ("en", "Risk")])
+def test_the_risk_type_has_a_label_in_the_document_and_search_filters(client, project, run_db, indexer, language, label):
+    _save_config(run_db, indexer, project, f"language: {language}\n")
+
+    async def go(conn):
+        doc = await store.create_document(conn, indexer, project=project, type="risk", status="active",
+                                          body={"title": "Money rounding"})
+        await conn.commit()
+        return doc
+    doc = run_db(go)
+    option = f'value="risk" >{label}</option>'
+    assert option in client.get(f"/ui/p/{project}/search").text
+    page = client.get(f"/ui/p/{project}/documents").text
+    assert f">{label}" in page and "dg--risk" in page
+    assert f'<span class="tag">{label}</span>' in client.get(f"/ui/p/{project}/documents?doc={doc}").text
