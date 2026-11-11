@@ -66,3 +66,42 @@ def test_every_catalog_key_is_used_by_a_template_or_by_python():
     unused = [k for k in i18n.CATALOG["en"]
               if not k.startswith(families) and not re.search(rf"""['"]{re.escape(k)}['"]""", blob)]
     assert unused == []
+
+
+def missing_labels(catalog: dict[str, dict[str, str]], names: set[str]) -> list[str]:
+    """`lang:status.<name>` for every name the UI shows that lacks a label in some language."""
+    return [f"{lang}:status.{n}" for lang in sorted(catalog) for n in sorted(names) if f"status.{n}" not in catalog[lang]]
+
+
+_ST_CALL = re.compile(r"""\b(?:icon_)?st\(\s*['"]([a-z_\-]+)['"]""")
+# shown without going through `transitions` or a literal `st()` call
+EXTRA_NAMES = {"merge-failed", "revised", "fts", "vector", "hybrid"}
+
+
+def ui_names() -> set[str]:
+    """Document types, reference prefixes, every status a document can move through, the literal
+    `ui.st('<status>')` names in the templates and a few statuses set elsewhere."""
+    from autonome_context import rules
+    literal = {m for f in TEMPLATES.glob("*.html") for m in _ST_CALL.findall(f.read_text())}
+    return {*web.DOC_TYPES, *web.REF_PREFIX, *(s for key in rules.TRANSITIONS for s in key[1:]), *literal, *EXTRA_NAMES}
+
+
+def test_every_doc_type_and_status_has_a_label_in_both_languages():
+    assert {"en", "pt-BR"} <= set(i18n.CATALOG)
+    assert {"passed", "failed", "in_pr"} <= ui_names()
+    assert missing_labels(i18n.CATALOG, ui_names()) == []
+
+
+def test_a_missing_label_is_listed_by_language():
+    for lang, name in (("en", "risk"), ("pt-BR", "passed"), ("pt-BR", "wave"), ("en", "failed")):
+        catalog = {k: dict(v) for k, v in i18n.CATALOG.items()}
+        del catalog[lang][f"status.{name}"]
+        assert missing_labels(catalog, ui_names()) == [f"{lang}:status.{name}"]
+
+
+def test_several_missing_labels_are_all_listed_in_order():
+    catalog = {k: dict(v) for k, v in i18n.CATALOG.items()}
+    del catalog["pt-BR"]["status.passed"]
+    del catalog["en"]["status.risk"]
+    del catalog["en"]["status.wave"]
+    assert missing_labels(catalog, ui_names()) == ["en:status.risk", "en:status.wave", "pt-BR:status.passed"]

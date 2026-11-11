@@ -126,7 +126,7 @@ _STATUS_EN = {
     "superseded": "Superseded", "revised": "Revised", "archived": "Archived",
     "handoff": "Handoff", "plan": "Plan", "task": "Task", "decision": "Decision", "convention": "Convention",
     "gate_config": "Gate config", "design": "Design", "feature_doc": "Feature doc", "wave": "Wave",
-    "backlog": "Backlog", "risk": "Risk", "vector": "Vector", "hybrid": "Hybrid",
+    "backlog": "Backlog", "risk": "Risk", "vector": "Vector", "hybrid": "Hybrid", "passed": "Passed", "failed": "Failed",
 }
 _STATUS_PT = {
     "in_pr": "Em PR", "merge-failed": "Merge falhou", "fts": "Texto completo",
@@ -136,7 +136,7 @@ _STATUS_PT = {
     "superseded": "Substituído", "revised": "Revisado", "archived": "Arquivado",
     "handoff": "Handoff", "plan": "Plano", "task": "Task", "decision": "Decisão", "convention": "Convenção",
     "gate_config": "Config de gates", "design": "Design", "feature_doc": "Doc da feature", "wave": "Onda",
-    "backlog": "Backlog", "risk": "Risco", "vector": "Vetorial", "hybrid": "Híbrida",
+    "backlog": "Backlog", "risk": "Risco", "vector": "Vetorial", "hybrid": "Híbrida", "passed": "Passou", "failed": "Falhou",
 }
 
 # What each button of a decision says and does; keyed by (type, from, to) as `action.<type>.<from>.<to>`.
