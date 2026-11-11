@@ -32,7 +32,7 @@ plugin/runner/  the runner (TypeScript, Claude Agent SDK): one session + worktre
   within the plan is in effect. A `deviation` is judged by the triage when it is on (the runner moves
   the decision with the verdict; a rejection queues an undo task), else it waits for review.
 - **Nothing blocks on review unless asked.** What holds up the queue (plans to approve, preflight
-  and smoke test holds, hold before merge, blocked tasks) is "waiting on you"; review after merge and proposed
+  and smoke test holds, blocked tasks) is "waiting on you"; review after merge and proposed
   conventions (and deviations, with the triage off) are "to review when you like" and turn into
   tasks, never blocks.
 - **Don't generalize ahead of need.** No plugin systems, no pluggable UI, until a second real consumer

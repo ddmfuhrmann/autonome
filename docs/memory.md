@@ -184,13 +184,14 @@ stateDiagram-v2
     pending --> running: runner claims it
     running --> done: gates + reviewer pass, merged
     running --> blocked: repeated failure or budget
-    running --> on_hold: hold before merge
-    on_hold --> released: human
-    released --> done: merged
     blocked --> pending: human retries
     running --> pending: infrastructure error, usage limit
   }
 ```
+
+A task never waits for the human before its merge. What matters to the human is a **risk**; at the
+"decides and shows" level the task merges as usual and the human sees it afterwards, in the approvals
+queue, without anything blocking.
 
 A decision recorded by a handoff is **in effect** unless it departs from the plan or a convention
 (a deviation). With the triage on, the **runner** moves a proposed deviation (`proposed → accepted`

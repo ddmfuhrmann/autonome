@@ -35,7 +35,7 @@ function waitingLine(i: Waiting, s: State): string | null {
 const pausedLine = (p: NonNullable<State["paused"]>) => `needs-you queue paused by ${p.by}${p.reason ? `: ${p.reason}` : ""}`;
 
 const WAITING: Record<string, string> = {
-  plans: "to approve", held: "held by preflight", smoke_test: "blocked at the smoke test", hold_before_merge: "held before merge",
+  plans: "to approve", held: "held by preflight", smoke_test: "blocked at the smoke test",
   blocked: "blocked", after_merge: "merged, review after merge", decision: "decision to review", convention: "convention proposed",
 };
 
