@@ -76,6 +76,8 @@ def test_risk_propose_creates_a_proposed_risk_and_only_the_human_activates_it(ca
     ({"where": "x" * 501}, "at most 500"),
     ({"what_can_go_wrong": ""}, "what_can_go_wrong is required"),
     ({"features": ["ghost"]}, "not in the catalog: ghost"),
+    ({"paths": [""]}, "path is required"),
+    ({"paths": [f"src/{i}/**" for i in range(31)]}, "at most 30"),
 ])
 def test_a_bad_risk_is_refused_with_a_message_and_nothing_is_created(call, run_db, project, over, message):
     run_db(lambda conn: _wallet(conn, project))
@@ -83,6 +85,21 @@ def test_a_bad_risk_is_refused_with_a_message_and_nothing_is_created(call, run_d
     r = call("risk_propose", **_args(project, **over))
 
     assert message in r["error"]
+    assert run_db(lambda conn: _risks(conn, project)) == []
+
+
+def test_a_risk_with_an_unknown_level_is_refused_by_the_rule_and_the_tool_schema_and_nothing_is_created(
+        call, run_db, project, indexer):
+    run_db(lambda conn: _wallet(conn, project))
+    args = _args(project, level="x")
+
+    async def propose(conn):
+        return await risks.propose(conn, indexer, project, **{k: v for k, v in args.items() if k != "project"})
+
+    with pytest.raises(rules.Forbidden, match="level must be one of"):
+        run_db(propose)
+    with pytest.raises(Exception, match="decides"):
+        call("risk_propose", **args)
     assert run_db(lambda conn: _risks(conn, project)) == []
 
 
