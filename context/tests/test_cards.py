@@ -84,6 +84,22 @@ def test_long_and_non_string_items_are_cut_to_one_line():
     assert reasons({"contradicts_acceptance_2": "0.9"}, long) == ['contradicts {"k": "v"} (0.90)']
 
 
+def test_state_that_is_not_valid_json_gives_a_card_without_pedia_and_without_error():
+    doc = {"body": {"triage_history": [judged({"drops_coverage": "0.9"}, state="{not json")]}}
+    card = cards.decision_card(doc, 0.7, "en")
+    assert card["pedia"] == {"acceptance": [], "out_of_scope": []}
+    assert card["fez"] == "" and card["motivo_triage"] == ["weakens or removes a test, check or gate (0.90)"]
+
+
+def test_a_non_numeric_note_in_answers_is_ignored():
+    assert reasons({"drops_coverage": "high", "narrower": None, "required_by_plan": "0.9"}, RULES) == []
+
+
+def test_contradicts_with_another_question_uses_the_contradicts_phrase():
+    assert reasons({"contradicts": "0.85", "drops_coverage": "0.9"}, {}) == [
+        "weakens or removes a test, check or gate (0.90)", "contradicts the task or a convention (0.85)"]
+
+
 def precedent_doc(score):
     state = json.dumps({"deviation": {"title": "T"},
                         "human_choices": [{"id": 634, "title": "Sonnet for the reviewer", "status": "accepted"}]})
